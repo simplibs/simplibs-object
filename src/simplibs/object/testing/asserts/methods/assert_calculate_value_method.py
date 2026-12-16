@@ -1,10 +1,10 @@
-from typing import Any, TYPE_CHECKING
 import pytest
+from typing import Any, TYPE_CHECKING
 from simplibs.sentinels import UNSET
 from simplibs.exception.testing import maybe_subtest
 # Annotations
 if TYPE_CHECKING:
-    from ...._core.protocols import SimpleClassLike
+    from ....protocols import SimpleClassLike
 
 
 # noinspection PyTypeChecker
@@ -88,7 +88,7 @@ def assert_calculate_value_method(
 
 
 _DESIGN_NOTES = """
-# assert_calculate_value_method (Composite Calculation Logic Gate)
+# assert_calculate_value_method — Composite Calculation Logic Gate
 
 ## Purpose
 Validates the structural execution of the composite calculation method (`calculate_value`) 

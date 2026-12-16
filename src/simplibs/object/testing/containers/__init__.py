@@ -1,20 +1,21 @@
+from simplibs.constant.testing import TestMixin
+# Inners
 from .InnerValue import InnerValue
-from .MixinCase import MixinCase
 from .ObjectCase import ObjectCase
-from .TestMixin import TestMixin
+
 
 _DESIGN_NOTES = """
-# Testing Containers Sub-Package
+# Sub-Package: testing / containers
 
 ## Purpose
-Provides strongly-typed dataclasses and test mixin structures used to configure bulk assertions and test suites.
+The containers that describe a test: the path of a nested value and the case of a class.
 
 ## Internal Components Registry
 
-| Component    | Type      | Description                                                               |
-| :----------- | :-------- | :------------------------------------------------------------------------ |
-| `InnerValue` | Dataclass | Holds target path and expected value specs for nested object testing.     |
-| `MixinCase`  | Dataclass | Wraps test cases, parameters, and expected behaviors for mixin assertions.|
-| `ObjectCase` | Dataclass | Wraps comprehensive test case configurations for `SimpleObject` suites.   |
-| `TestMixin`  | Class     | Abstract base class for constructing mixin testing targets.               |
+| Component      | Type      | Description                                                                                     |
+| :------------- | :-------- | :---------------------------------------------------------------------------------------------- |
+| `TestMixin`    | Re-export | Re-exported from `simplibs-constant`.                                                           |
+| `InnerValue`   | Class     | Represents a target property path update and value payload for nested composite testing.        |
+| `ObjectCase`   | Class     | Declarative reusable container configuration for testing SimpleObject / SimpleConstant classes. |
+| `_validations` | Folder    | The errors of `InnerValue`.                                                                     |
 """

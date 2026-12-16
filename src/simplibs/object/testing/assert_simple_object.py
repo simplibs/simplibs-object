@@ -6,24 +6,20 @@ from .asserts.base import (
     assert_instance_creation,
     assert_user_instance_creation,
     assert_value_change,
+    resolve_inner_target,
 )
 from .asserts.methods import (
     assert_validate_method,
     assert_calculate_value_method,
     assert_decompose_value_method,
 )
-from .asserts.reactivity import (
-    assert_reactivity_upward,
-    assert_reactivity_downward
-)
-from .asserts.mutability import (
-    assert_mutable_behavior,
-    assert_immutable_behavior
-)
+from .asserts.reactivity import assert_reactivity_upward, assert_reactivity_downward
+from .asserts.mutability import assert_mutable_behavior, assert_immutable_behavior
+from .containers.InnerValue import InnerValue
 # Annotations
 if TYPE_CHECKING:
-    from .._core.protocols import SimpleClassLike, SimpleMixinLike
-    from .containers.InnerValue import InnerValue
+    from simplibs.base.protocols import SimpleMixinLike
+    from ..protocols import SimpleClassLike
 
 
 def assert_simple_object(
@@ -34,8 +30,8 @@ def assert_simple_object(
     test_value_change: "Any | InnerValue | UnsetType" = UNSET,
     test_reactivity_up: "InnerValue | UnsetType" = UNSET,
     test_reactivity_down: "Any | UnsetType" = UNSET,
-    test_mutability: "Any | InnerValue | UnsetType" = UNSET,
-    test_immutability: "Any | InnerValue | UnsetType" = UNSET,
+    test_mutability: "Any | UnsetType" = UNSET,
+    test_immutability: "Any | UnsetType" = UNSET,
     verbose: bool = True,
     intro: str = "",
     deep_check: bool = True,
@@ -50,7 +46,8 @@ def assert_simple_object(
         subtests: The native pytest subtests fixture manager instance.
         test_class: Target object blueprint class under test.
         mixins: Optional tuple of mixin classes to inject during user instance instantiation.
-        test_value_change: Candidate value or ``InnerValue`` payload used to test state changes.
+        test_value_change: Candidate value used to test state changes, or an ``InnerValue`` to test the change of an
+            inner instance that its path points at (a path that leads nowhere fails the check).
         test_reactivity_up: ``InnerValue`` payload used to verify upward state recalculation.
         test_reactivity_down: Raw composite value used to verify downward decomposition cascades.
         test_mutability: Raw value used to test in-place state mutation preserving object identity.
@@ -94,16 +91,32 @@ def assert_simple_object(
 
     # Test direct value change on the live instance
     if test_value_change is not UNSET:
-        assert_value_change(
-            subtests,
-            instance,
-            value=test_value_change,
-            verbose=verbose,
-            intro=intro,
-        )
+        # An InnerValue names an inner by a path: the change is then tested on that inner instance
+        target = (instance, test_value_change)
+        if isinstance(test_value_change, InnerValue):
+            target = resolve_inner_target(
+                subtests,
+                instance,
+                test_value_change,
+                name=f"{intro}test_value_change::resolve_inner",
+                verbose=verbose,
+            )
+
+        # A path that leads nowhere has been recorded; there is no inner to change
+        if target is not None:
+            assert_value_change(
+                subtests,
+                target[0],
+                value=target[1],
+                verbose=verbose,
+                intro=intro,
+            )
+
+    # The subtests of the value change are named the same in every stage, so only the first stage that runs
+    # them records them, and each stage that runs hands the flag over as spent
+    verbose_value_change = test_value_change is UNSET
 
     # Test upward reactivity (leaf to root recalculation)
-    verbose_value_change = test_value_change is UNSET
     if test_reactivity_up is not UNSET:
         # noinspection PyTypeChecker
         assert_reactivity_upward(
@@ -114,10 +127,10 @@ def assert_simple_object(
             verbose_value_change=verbose_value_change,
             intro=intro,
         )
+        verbose_value_change = False
 
     # Test downward reactivity (root to leaves decomposition cascade)
     if test_reactivity_down is not UNSET:
-        verbose_value_change = verbose_value_change and test_reactivity_up is UNSET
         assert_reactivity_downward(
             subtests,
             instance,
@@ -126,10 +139,10 @@ def assert_simple_object(
             verbose_value_change=verbose_value_change,
             intro=intro,
         )
+        verbose_value_change = False
 
     # Test mutable behavior contract (in-place modification preserving identity)
     if test_mutability is not UNSET:
-        verbose_value_change = verbose_value_change and test_reactivity_down is UNSET
         assert_mutable_behavior(
             subtests,
             test_class,
@@ -193,7 +206,7 @@ def assert_simple_object(
 
 
 _DESIGN_NOTES = """
-# assert_simple_object (Master Object Testing Orchestrator)
+# assert_simple_object — Master Object Testing Orchestrator
 
 ## Purpose
 Serves as the primary end-to-end testing pipeline entry point for verifying the compliance and structural
@@ -206,13 +219,15 @@ a single high-level runner.
    - `assert_class_inheritance`: Asserts inheritance hierarchy requirements.
    - `assert_user_instance_creation`: Instantiates a user object (optionally bound with mixins).
 2. **Parameter Suite (Opt-in via non-UNSET arguments):**
-   - Direct value mutation via `assert_value_change`.
+   - Direct value mutation via `assert_value_change`; an `InnerValue` is first resolved to its inner instance by
+     `resolve_inner_target`.
    - Upward reactivity cascades via `assert_reactivity_upward`.
    - Downward decomposition cascades via `assert_reactivity_downward`.
    - In-place mutable state behavior via `assert_mutable_behavior`.
    - Identity-changing immutable state behavior via `assert_immutable_behavior`.
    - *Verbosity Cascade Control:* `verbose_value_change` is True only while no earlier stage has already
-     reported the value change step by step (`test_value_change`, then upward, then downward reactivity).
+     reported the value change step by step (`test_value_change`, then upward and downward reactivity, then
+     mutability). Each stage that runs spends it, so no two stages record subtests of the same name.
      The first stage that runs it reports it in detail, the later ones fold it into their own subtest.
 3. **Deep Suite (`deep_check=True`):**
    - Injects a synthetic testing mixin via `assert_instance_creation` to guarantee subclass dynamic mixin stability.

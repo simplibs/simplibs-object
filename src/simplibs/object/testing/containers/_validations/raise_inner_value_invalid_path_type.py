@@ -1,13 +1,12 @@
 from typing import Any, NoReturn
-# Outers
-from ....exceptions import SimpleRuntimeError
+from simplibs.base.exceptions import SimpleRuntimeError
 
 
 def raise_inner_value_invalid_path_type(path: Any, invalid_part: Any) -> NoReturn:
     """Raises a structured error when an InnerValue path contains non-string segment items."""
 
     raise SimpleRuntimeError(
-        error_name="INNER VALUE INVALID PATH TYPE ERROR",
+        error_name="OBJECT_TESTING_INNER_VALUE_INVALID_PATH_TYPE_ERROR",
         label="path",
         expected="A string or sequence of string attribute identifiers.",
         value=type(invalid_part).__name__,

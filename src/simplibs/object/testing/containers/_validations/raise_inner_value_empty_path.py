@@ -1,13 +1,12 @@
 from typing import NoReturn
-# Outers
-from ....exceptions import SimpleRuntimeError
+from simplibs.base.exceptions import SimpleRuntimeError
 
 
 def raise_inner_value_empty_path() -> NoReturn:
     """Raises a structured error when an InnerValue path resolution yields an empty path."""
 
     raise SimpleRuntimeError(
-        error_name="INNER VALUE EMPTY PATH ERROR",
+        error_name="OBJECT_TESTING_INNER_VALUE_EMPTY_PATH_ERROR",
         label="path",
         expected="A non-empty string path (e.g. 'address.city') or iterable of path parts.",
         problem=(

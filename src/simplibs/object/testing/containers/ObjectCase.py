@@ -1,11 +1,12 @@
-from dataclasses import dataclass
 from typing import Any, TYPE_CHECKING
+from dataclasses import dataclass
 from simplibs.sentinels import UNSET, UnsetType
 # Inners
 from .InnerValue import InnerValue
 # Annotations
 if TYPE_CHECKING:
-    from ..._core.protocols import SimpleClassLike, SimpleMixinLike
+    from simplibs.base.protocols import SimpleMixinLike
+    from ...protocols import SimpleClassLike
 
 
 @dataclass(slots=True, kw_only=True)
@@ -18,7 +19,7 @@ class ObjectCase:
     Attributes:
         test_class: Target object blueprint class under test.
         mixins: Optional tuple of mixin classes to inject into the test class instance.
-        test_value_change: Candidate value or ``InnerValue`` payload used to test state changes.
+        test_value_change: Candidate value used to test state changes, or an ``InnerValue`` that points at an inner.
         test_reactivity_up: ``InnerValue`` payload used to verify upward state recalculation.
         test_reactivity_down: Raw composite value used to verify downward decomposition cascades.
         test_mutability: Raw value used to test in-place state mutation preserving object identity.
@@ -41,8 +42,8 @@ class ObjectCase:
     test_value_change: Any | InnerValue | UnsetType = UNSET
     test_reactivity_up: InnerValue | UnsetType = UNSET
     test_reactivity_down: Any | UnsetType = UNSET
-    test_mutability: Any | InnerValue | UnsetType = UNSET
-    test_immutability: Any | InnerValue | UnsetType = UNSET
+    test_mutability: Any | UnsetType = UNSET
+    test_immutability: Any | UnsetType = UNSET
 
     # ------------------------------------------------------------
     # Execution Methods
@@ -83,7 +84,7 @@ class ObjectCase:
 
 
 _DESIGN_NOTES = """
-# ObjectCase (Declarative Object Test Specification Container)
+# ObjectCase — Declarative Object Test Specification Container
 
 ## Purpose
 Acts as a declarative dataclass container wrapping all configurable parameters required to test 

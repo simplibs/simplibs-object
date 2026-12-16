@@ -1,8 +1,8 @@
-from typing import Any
 import pytest
+from typing import Any
 from simplibs.exception.testing import maybe_subtest
 # Outers
-from ..base.assert_value_change import assert_value_change
+from ..base import assert_value_change
 
 
 # noinspection PyTypeChecker
@@ -121,7 +121,7 @@ def assert_reactivity_downward(
 
 
 _DESIGN_NOTES = """
-# assert_reactivity_downward (Downward State Cascade Gate)
+# assert_reactivity_downward — Downward State Cascade Gate
 
 ## Purpose
 Verifies downward reactivity within composite object hierarchies. It ensures that when a new root

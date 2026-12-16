@@ -1,443 +1,185 @@
-# 🧪 Testing objects and constants — `assert_simple_object`
+# 🧪 `object/testing` — A Test Kit for Composites
 
-While [README_MIXIN_TESTING](README_MIXIN_TESTING.md) tests mixins
-themselves, this document tests **blueprints** — the `SimpleConstant` and
-`SimpleObject` classes you wrote. It verifies inheritance, instance
-creation, value changes, bidirectional reactivity, mutability, and the
-internal lifecycle methods (`_validate`, `_logic`, `_decompose`) — all
-through one unified entry point.
+The test kit for classes written with `SimpleObject` or `SimpleConstant`. **One call**,
+`assert_simple_object`, runs the whole set of checks that a composite should pass: that it is built
+right, that a change of an inner reaches the whole and a change of the whole reaches the inners, that mutable
+and immutable instances behave, and that mixins reach the instance. Each step is a named subtest, so a report says what broke.
 
+```python
+from simplibs.object import create_simple_object
+from simplibs.object.testing import InnerValue, assert_simple_object
+
+Width = create_simple_object("Width", default=2, value_type=int)
+Height = create_simple_object("Height", default=3, value_type=int)
+Area = create_simple_object(
+    "Area",
+    inners=(Width, Height),
+    logic=lambda width, height: width * height,
+    decompose=lambda value: (value // 3, 3),
+)
+
+
+def test_area(subtests):
+    assert_simple_object(
+        subtests,
+        Area,
+        test_value_change=12,
+        test_reactivity_up=InnerValue("width", 5),
+        test_reactivity_down=24,
+        test_mutability=18,
+        test_immutability=9,
+    )
 ```
-assert_simple_object                    (main orchestrator, 3 phases)
-├── SHALLOW
-│   ├── assert_class_inheritance
-│   └── assert_user_instance_creation
-├── PARAMETER (opt-in)
-│   ├── assert_value_change
-│   ├── assert_reactivity_upward
-│   ├── assert_reactivity_downward
-│   ├── assert_mutable_behavior
-│   └── assert_immutable_behavior
-└── DEEP (deep_check=True)
-    ├── assert_instance_creation        (with TestMixin)
-    ├── assert_validate_method
-    ├── assert_calculate_value_method
-    └── assert_decompose_value_method
-```
+
+The kit needs the pytest `subtests` fixture (pytest 9 or newer, or the `pytest-subtests` plugin).
+
+## Where everything is
+
+| You want … | Read | Names |
+|------------|------|-------|
+| the whole set in one call | this page | `assert_simple_object` |
+| one check, not all | [`README_OBJECT_TESTING_ASSERTS`](README_OBJECT_TESTING_ASSERTS.md) | `assert_calculate_value_method`, `assert_class_inheritance`, `assert_decompose_value_method`, `assert_reactivity_downward`, `assert_reactivity_upward`, and the six that come from `simplibs-constant` |
+| a test as data, to reuse and loop | [`README_OBJECT_TESTING_CONTAINERS`](README_OBJECT_TESTING_CONTAINERS.md) | `InnerValue`, `ObjectCase`, `TestMixin` |
+| random valid values | [`README_OBJECT_TESTING_TOOLS`](README_OBJECT_TESTING_TOOLS.md) | `random_data_filler`, `randomize_value` |
+
+## A note on what you give and what runs
+
+Each check that needs a **value of yours** is off until you give it one. The checks that need nothing
+(inheritance, creating an instance) always run.
+
+| You give | What runs |
+|----------|-----------|
+| nothing | the class derives from the right base; an instance is created |
+| `test_value_change` | the value of the live instance changes |
+| `test_reactivity_up` | a change of an inner reaches the composite |
+| `test_reactivity_down` | a value of the composite reaches the inners |
+| `test_mutability` | a mutable instance changes in place |
+| `test_immutability` | an immutable instance refuses the value |
+| `deep_check=True` (the default) | an instance made with a synthetic mixin; and the direct checks of `_validate`, `_logic` and `_decompose` **when the class itself defines them** |
+
+## A note on the order and the first failure
+
+The stages run in a fixed order: the shallow checks, then the parameter checks, then the deep ones. If the
+instance cannot be created, nothing after it can run, so the call stops there and returns `None`; every
+other failure is recorded and the rest goes on.
+
+## A note on reuse
+
+A list of `ObjectCase` objects (one per class, see the containers README) and one test that loops over
+it keeps the checks of a whole package in one place.
 
 ---
 
-## 🧭 Contents
+## 🧭 Table of Contents
 
-* [`assert_simple_object` — the main orchestrator](#assert_simple_object--the-main-orchestrator)
-* [Shallow: `assert_class_inheritance`](#shallow-assert_class_inheritance)
-* [Shallow: `assert_user_instance_creation`](#shallow-assert_user_instance_creation)
-* [Parameter: `assert_value_change` — the universal core](#parameter-assert_value_change--the-universal-core)
-* [Parameter: `ssert_reactivity_upward`](#parameter-assert_reactivity_upward)
-* [Parameter: `assert_reactivity_downward`](#parameter-assert_reactivity_downward)
-* [Parameter: `assert_mutable_behavior` and `ssert_immutable_behavior`](#parameter-assert_mutable_behavior-and-assert_immutable_behavior)
-* [Deep: `assert_instance_creation` — synthetically, with `TestMixin`](#deep-assert_instance_creation--synthetically-with-testmixin)
-* [Deep: `assert_validate_method`](#deep-assert_validate_method)
-* [Deep: `assert_calculate_value_method` and `assert_decompose_value_method`](#deep-assert_calculate_value_method-and-assert_decompose_value_method)
+* [`assert_simple_object`](#assert_simple_object)
+* [Quick reference — all 17](#quick-reference--all-17)
+* [Errors of this package](#errors-of-this-package)
 
-[⬅️ Back to main README](../../README.md)
+[⬅️ Back to main README](../../README.md#-testing--test-your-own-composites)
 
 ---
 
-## `assert_simple_object` — the main orchestrator
+### `assert_simple_object`
+
+The master runner. With `verbose=True` (the default) it does not raise for a failed check; it records the failure as a subtest.
 
 **Parameters:**
-* `subtests`, `test_class` (required).
-* `mixins` (default `UNSET`): mixins for the user instance.
-* `test_value_change`, `test_reactivity_up`, `test_reactivity_down`,
-  `test_mutability`, `test_immutability` (all default `UNSET`) — opt-in
-  parameter tests.
-* `verbose` (default `True`), `intro` (default `""`).
-* `deep_check` (default `True`): turns on the third, "deep" phase.
+* `subtests`: The pytest `subtests` fixture.
+* `test_class` (*class*): The class under test.
+* `mixins` (*tuple*, keyword-only, default `UNSET`): Mixins to apply to the instance that the shallow stage creates.
+* `test_value_change` (*Any | InnerValue*, keyword-only, default `UNSET`): A value that the live instance has to accept, or an `InnerValue` for an inner.
+* `test_reactivity_up` (*InnerValue*, keyword-only, default `UNSET`): The inner to change; the composite has to follow.
+* `test_reactivity_down` (*Any*, keyword-only, default `UNSET`): A value of the composite; the inners have to follow.
+* `test_mutability` (*Any*, keyword-only, default `UNSET`): A value for a mutable instance.
+* `test_immutability` (*Any*, keyword-only, default `UNSET`): A value that an immutable instance has to refuse.
+* `verbose` (*bool*, keyword-only, default `True`): Record every step as a subtest; `False` makes the first failed step raise.
+* `intro` (*str*, keyword-only, default `""`): A prefix for the names of the subtests.
+* `deep_check` (*bool*, keyword-only, default `True`): Run the deep stage.
 
-**Return value:** the created user instance (with any mixins).
+**Returns:**
+* The instance of the shallow stage, so the test can check more on it; `None` when no instance could be created.
 
-**Three phases, the same pattern as `assert_simple_mixin`** (see
-[README_MIXIN_TESTING](README_MIXIN_TESTING.md)) — shallow → parameter
-(opt-in) → here with an extra, third **deep** phase:
+**Fails when:** any of the checks it runs fails. Each one is described in
+[the asserts](README_OBJECT_TESTING_ASSERTS.md); a failed step is named there as `test_…::step_name`.
 
+**Example usage:**
 ```python
-# SHALLOW
-assert_class_inheritance(subtests, test_class, ...)
-instance = assert_user_instance_creation(subtests, test_class, mixins=mixins, ...)
+import pytest
 
-# PARAMETER (only when the parameter isn't UNSET)
-if test_value_change is not UNSET: assert_value_change(...)
-if test_reactivity_up is not UNSET: assert_reactivity_upward(...)
-if test_reactivity_down is not UNSET: assert_reactivity_downward(...)
-if test_mutability is not UNSET: assert_mutable_behavior(...)
-if test_immutability is not UNSET: assert_immutable_behavior(...)
+from simplibs.object.testing import ObjectCase
 
-# DEEP (only when deep_check=True)
-if deep_check:
-    assert_instance_creation(subtests, test_class, ...)
-    if "_validate" in test_class.__dict__: assert_validate_method(...)
-    if "_logic" in test_class.__dict__: assert_calculate_value_method(...)
-    if "_decompose" in test_class.__dict__ and test_class.meta.is_decomposeable:
-        assert_decompose_value_method(...)
+CASES = [
+    ObjectCase(
+        test_class=Area,
+        test_value_change=12,
+        test_reactivity_up=InnerValue("width", 5),
+        test_reactivity_down=24,
+        test_mutability=18,
+        test_immutability=9,
+    ),
+    ObjectCase(test_class=Width, test_value_change=5, test_mutability=7, test_immutability=9),
+]
+
+
+@pytest.mark.parametrize("case", CASES, ids=lambda case: case.test_class.__name__)
+def test_every_class(subtests, case):
+    case.run_test(subtests, intro=f"{case.test_class.__name__}: ")
+
+
+def test_the_instance_is_given_back(subtests):
+    instance = assert_simple_object(subtests, Area)
+    assert instance.value == 6
 ```
 
-**The deep phase only tests what the user actually overrode.** Notice the
-conditions `"_validate" in test_class.__dict__` — exactly the same local
-presence pattern used by `verify_classmethod` (see
-[README_METHOD_PROCESSING](../metadata/README_METHOD_PROCESSING.md#verify_classmethod--the-gate-validate-clone-or-inherit)).
-There's no point unit-testing `_decompose` if the class doesn't define it
-at all (the inherited default implementation returns `UNSET`, and testing
-that would be pointless) — and `test_class.meta.is_decomposeable`
-additionally guards against the case where `_decompose` is defined, but
-the composition still isn't fully decomposable anyway (because some inner
-element isn't decomposable, see
-[README_SIMPLE_OBJECT_METADATA](../metadata/README_SIMPLE_OBJECT_METADATA.md)).
-
-**The `verbose_value_change` cascade** — a subtle but well-thought-out
-detail:
-
+**Under the hood:**
 ```python
-verbose_value_change = test_value_change is UNSET
-# ... after assert_reactivity_upward:
-verbose_value_change = verbose_value_change and test_reactivity_up is UNSET
-# ... after assert_reactivity_downward:
-verbose_value_change = verbose_value_change and test_reactivity_down is UNSET
+    # Verify inheritance from SimpleConstant / SimpleObject base
+    assert_class_inheritance(
+        subtests,
+        test_class,
+        verbose=verbose,
+        intro=intro,
+    )
+
+    # Instantiate user target instance (with provided mixins or defaults)
+    instance = assert_user_instance_creation(
+        subtests,
+        test_class,
+        mixins=mixins,
+        verbose=verbose,
+        intro=intro,
+    )
+
+    # Guard clause: without an instance (verbose mode records the failure) no later stage can run
+    if instance is None:
+        return None
 ```
 
-Several parameter tests (`assert_reactivity_upward`,
-`assert_reactivity_downward`, `assert_mutable_behavior`) internally call
-the shared `assert_value_change` (see below). If the user has **already**
-explicitly requested the standalone `test_value_change` test, there's no
-point reporting the exact same sub-tests **again**, just nested inside
-another, higher-level check — that would lead to duplicated, confusing
-output. The cascade progressively "turns on" verbose reporting for
-`assert_value_change` only if **none** of the preceding tests that would
-also use it were requested — as soon as one of them was (`is UNSET` is
-`False`), `verbose_value_change` stays off for all the following ones too.
+💡 The subtests of the value change have the same names in every stage that uses them, so only the first
+stage that runs them records them step by step and the later ones fold them into their own step. That
+keeps the report free of two subtests with one name.
 
-[▲ Back to Contents](#-contents)
+[▲ Back to top](#-table-of-contents)
 
 ---
 
-## Shallow: `assert_class_inheritance`
+### Quick reference — all 17
 
-**Parameters:** `subtests`, `test_class`, `verbose`, `intro`.
-
-**Return value:** `None`.
-
-```python
-if not hasattr(test_class, "_inners"):
-    assert issubclass(test_class, SimpleConstant)
-else:
-    assert issubclass(test_class, SimpleObject)
-```
-
-The same routing rule as `SimpleMeta.__new__` (see
-[README_SIMPLE_META](../metadata/README_SIMPLE_META.md#__new__--class-creation)) — the presence
-of `_inners` decides whether the class should behave like an atom or a
-composition, and this assert just verifies that the actual inheritance
-matches that expectation.
-
-[▲ Back to Contents](#-contents)
+| Group | Count | Names |
+|-------|-------|-------|
+| Entry point | 1 | `assert_simple_object` |
+| Containers | 3 | `InnerValue`, `ObjectCase`, `TestMixin` |
+| Tools | 2 | `random_data_filler`, `randomize_value` |
+| Asserts of this package | 5 | `assert_calculate_value_method`, `assert_class_inheritance`, `assert_decompose_value_method`, `assert_reactivity_downward`, `assert_reactivity_upward` |
+| Asserts of `simplibs-constant` | 6 | `assert_immutable_behavior`, `assert_instance_creation`, `assert_mutable_behavior`, `assert_user_instance_creation`, `assert_validate_method`, `assert_value_change` |
 
 ---
 
-## Shallow: `assert_user_instance_creation`
+### Errors of this package
 
-**Parameters:** `subtests`, `test_class`, `mixins` (default `UNSET`),
-`verbose`, `intro`.
+The kit raises cards only for the arguments of its tools and containers:
+[`InnerValue`](README_OBJECT_TESTING_CONTAINERS.md#errors-of-this-package) and
+[`random_data_filler`](README_OBJECT_TESTING_TOOLS.md#errors-of-this-package). A failed check is a pytest failure.
 
-**Return value:** the created instance.
-
-```python
-mixins_tuple = () if mixins is UNSET else mixins  # (with type validation)
-instance = test_class(mixins=mixins_tuple)
-assert instance is not None
-```
-
-**Different from `assert_instance_creation`** (the deep phase, see below)
-in that it's a **lightweight, user-facing** check — it only verifies that
-an instance with the user-specified (or no) combination of mixins can be
-created at all, without a deeper structural check of mixin-member
-propagation. The returned instance is then the one the rest of
-`assert_simple_object` works with during the PARAMETER phase.
-
-[▲ Back to Contents](#-contents)
-
----
-
-## Parameter: `assert_value_change` — the universal core
-
-**Parameters:** `subtests`, `instance`, `value` (a raw value, or an
-`InnerValue`), `verbose`, `intro`.
-
-**Return value:** the applied value (for further chaining).
-
-**Five steps, with a guard clause after each risky one:**
-
-```
-1. Determine the target — the root instance, or InnerValue.as_instance_tuple(instance)
-   guard: if the path can't be resolved → return None
-
-2. Validate the candidate value (target.validate(value, return_bool=True))
-   guard: if invalid → return None (don't attempt the setter with an invalid value)
-
-3. Confirm the value differs from the current one (otherwise the test would prove nothing)
-   guard: if the same → return None
-
-4. Write it (target.value = candidate_value), wrapped in try/except
-
-5. Confirm the value actually changed (target.value == candidate_value)
-```
-
-**This is the single most important shared function in the whole object
-testing suite** — `assert_reactivity_upward`, `assert_reactivity_downward`,
-and `assert_mutable_behavior` all delegate the actual mutation to it. The
-three guard clauses **before** steps 4–5 aren't there for show: without
-them, a test could silently "pass" even though it wasn't actually testing
-anything meaningful (e.g. writing the same value the instance already had,
-so step 5 would pass trivially, regardless of whether the setter even
-works).
-
-**`InnerValue` as polymorphic input** — the `value` parameter accepts
-either a plain value (the test applies to `instance` itself), or an
-`InnerValue` (the test applies to a nested element, see
-[README_BULK_TEST](README_BULK_TEST.md)). This unified signature is what
-lets `assert_reactivity_upward` use the **same** function that a simple
-root-value test uses — only **where** the value gets written changes, not
-the writing mechanism itself.
-
-[▲ Back to Contents](#-contents)
-
----
-
-## Parameter: `assert_reactivity_upward`
-
-**Parameters:** `subtests`, `instance`, `new_value` (must be `InnerValue`),
-`verbose`, `verbose_value_change`, `intro`.
-
-**Return value:** `None`.
-
-```
-1. Remember the root's original value (instance.value)
-2. new_value MUST be an InnerValue (otherwise fail — a plain value makes
-   no sense for a "bottom-up reactivity" test, since there's nothing to bubble)
-3. assert_value_change(instance, value=new_value)  ── applies to the INNER element
-4. Confirm the root value CHANGED compared to step 1
-```
-
-**The test is deliberately simple and independent of the specific
-`_logic`.** It doesn't check whether the new root value is "correct" in
-any precise sense — only that it changed **at all**. That's enough to
-verify that the bubbling mechanism (`_root_value_setter` →
-`_recalculate_self`, see
-[README_COMPOSITE_CLASS](../metadata/instance/README_COMPOSITE_CLASS.md))
-actually works, without having to duplicate the user's `_logic` inside the
-test.
-
-[▲ Back to Contents](#-contents)
-
----
-
-## Parameter: `assert_reactivity_downward`
-
-**Parameters:** `subtests`, `instance`, `new_value` (a raw value for the
-root), `verbose`, `verbose_value_change`, `intro`.
-
-**Return value:** `None`.
-
-```
-1. instance MUST be a composition (not meta.is_constant)
-   guard: an atom → fail (it has no inner elements to test)
-
-2. meta MUST support decomposition (is_decomposeable)
-   guard: no → fail
-
-3. assert_value_change(instance, value=new_value)  ── writes to the ROOT
-4. expected_values = instance.decompose_value(new_value)
-   guard: if decomposition fails → return
-
-5. len(expected_values) MUST equal the number of inners (otherwise fail:
-   `zip` would stop at the shorter side and leave inners unchecked)
-
-6. For every inner: getattr(instance, inner.meta.name_snake) must match
-   the corresponding value from expected_values (zipped in order)
-```
-
-**Unlike `assert_reactivity_upward`, this test is exact, not just "did it
-change".** Because decomposition is a deterministic function
-(`decompose_value`), the test can compute **exactly** what value each
-inner element should have, and compare 1:1. This is possible precisely
-because `_recalculate_inners` (see
-[README_COMPOSITE_CLASS](../metadata/instance/README_COMPOSITE_CLASS.md#create_recalculate_inners--value-flow-downward))
-uses the very same `decompose_value` method the test calls to compute the
-expected value — so the test essentially verifies that the runtime
-behavior matches what someone would compute "by hand" from the outside.
-
-[▲ Back to Contents](#-contents)
-
----
-
-## Parameter: `assert_mutable_behavior` and `assert_immutable_behavior`
-
-Two symmetrical tests, each covering one half of the mutability contract.
-
-### `assert_mutable_behavior`
-
-**Parameters:** `subtests`, `test_class`, `new_value`, `verbose`,
-`verbose_value_change`, `intro`.
-
-```
-1. instance = test_class(mutable=True)
-2. original_id = id(instance)
-3. assert_value_change(instance, value=new_value)   ← the actual mutation
-4. id(instance) MUST remain the same as original_id
-```
-
-### `assert_immutable_behavior`
-
-**Parameters:** `subtests`, `test_class`, `new_value`, `verbose`, `intro`.
-
-```
-1. instance = test_class(mutable=False)
-2. original_id, original_value = id(instance), instance.value
-3. new_value MUST be valid for the class and differ from original_value
-   (otherwise fail: a rejected assignment of such a value proves nothing)
-4. instance.value = new_value  MUST raise an exception
-5. id(instance) MUST remain the same
-6. instance.value MUST remain the same as original_value
-```
-
-**Both tests share the same identity check** (`id(instance)` unchanged),
-but with **opposite** expectations for the mutation itself: mutable
-**must** succeed and preserve identity, immutable **must** fail and
-preserve both identity and value. This symmetry matches exactly how
-immutability is implemented at the level of
-`create_value_property`/`create_value_setter` — for the immutable variant,
-the setter **doesn't exist at all** (see
-[README_VALUE_PROPERTIES](../metadata/instance/README_VALUE_PROPERTIES.md)),
-so a write attempt never succeeds at the level of Python itself, let alone
-at some business validation.
-
-**The identity check matters for both variants** — it confirms the system
-implements **real** mutability (an in-place change of state), not an
-"immutable-style" object pattern where every "change" would actually
-create a new instance. `assert_mutable_behavior` proves that mutation
-doesn't create a new instance; `assert_immutable_behavior` proves that a
-rejected mutation leaves behind no side effect at all.
-
-[▲ Back to Contents](#-contents)
-
----
-
-## Deep: `assert_instance_creation` — synthetically, with `TestMixin`
-
-**Parameters:** `subtests`, `test_class`, `verbose`, `intro`.
-
-**Return value:** the created instance, with `TestMixin` attached.
-
-```python
-instance = test_class(mixins=(TestMixin,))
-
-assert instance._test_slot == "test_value"                              # slot
-assert instance.test_property == "test_value"                           # property
-assert instance.test_method() == "[TestMixin] property=test_value"      # method
-assert instance.__class__.test_class_attribute == "class_level_ok"      # class attribute
-assert instance.test_class_method() == "class_method_ok"                # class method
-```
-
-**Unlike `assert_user_instance_creation`, this test doesn't use the
-user's mixins — it always uses `TestMixin`.** The purpose is different:
-it doesn't verify whether a **specific** user mixin works (that's what
-[`assert_simple_mixin`](README_MIXIN_TESTING.md) does), but whether the
-**mixin-attachment mechanism in general** works for the given
-`test_class` — i.e. whether
-`_resolve_flat_mixins`/`_build_instance_class_dict`/`_extend_instance_class`
-(see [README_CREATE_INSTANCE](../metadata/instance/README_CREATE_INSTANCE.md))
-work correctly on exactly this specific blueprint class. `TestMixin` (see
-[README_BULK_TEST](README_BULK_TEST.md#testmixin--a-synthetic-test-double)) is designed to cover **every**
-injection path at once — a slot, a property, an instance method, a class
-attribute, and a class method (via `__extend_instance_class__`) — in a
-single call.
-
-[▲ Back to Contents](#-contents)
-
----
-
-## Deep: `assert_validate_method`
-
-**Parameters:** `subtests`, `test_class`, `verbose`, `intro`.
-
-**Return value:** `None`.
-
-**Five checks, systematically covering the "happy path" plus two invalid
-inputs × two modes:**
-
-```
-1. test_class.validate(meta.default, return_bool=True)  MUST be True
-2. test_class.validate(UNSET, return_bool=True)          MUST be False
-3. test_class.validate(UNSET, return_bool=False)          MUST raise an exception
-4. test_class.validate(None, return_bool=True)            MUST be False
-5. test_class.validate(None, return_bool=False)           MUST raise an exception
-```
-
-**A 2×2 matrix (`UNSET`/`None` × boolean/exception mode) systematically
-verifies both halves of the `validate` contract** described in
-[README_SIMPLE_CONSTANT](../core/README_SIMPLE_CONSTANT.md) — that
-`return_bool=True` always returns a bool without raising, and
-`return_bool=False` always either returns success (implicitly), or raises
-a structured error, never a mix of the two. `UNSET` and `None` are chosen
-as two "universally invalid" inputs, since no meaningful `_type` should
-accept either of them — they're reliable negative test cases, independent
-of the specific domain of the class under test.
-
-[▲ Back to Contents](#-contents)
-
----
-
-## Deep: `assert_calculate_value_method` and `assert_decompose_value_method`
-
-Two symmetrical tests for compositions — one for the upward direction
-(computation), one for the downward direction (decomposition).
-
-### `assert_calculate_value_method`
-
-```python
-params = {inner.meta.name_snake: inner.meta.default for inner in test_class.meta.inners}
-calculated = test_class.calculate_value(**params)
-assert calculated == test_class.meta.default
-```
-
-### `assert_decompose_value_method`
-
-```python
-expected = tuple(inner.meta.default for inner in test_class.meta.inners)
-decomposed = test_class.decompose_value(test_class.meta.default)
-assert decomposed == expected
-```
-
-**Both tests work on the same principle — they test against the
-defaults, because defaults are the only values the system already knows
-for certain are valid and mutually consistent.** Recall that a
-composition's `self.default` **is** the result of `_logic`'s dry run over
-`_inners`' defaults (see
-[README_SIMPLE_OBJECT_METADATA](../metadata/README_SIMPLE_OBJECT_METADATA.md))
-— so `assert_calculate_value_method` essentially **repeats** the exact
-same computation that already ran once when the class was defined, and
-verifies it gives the same result (deterministically, with no side effect
-having occurred in between).
-
-**`assert_decompose_value_method` additionally verifies bidirectional
-consistency** between `_logic` and `_decompose` — if `_logic(defaults) ==
-default` and `_decompose(default) == defaults`, that means the two
-functions are genuinely inverses of each other, at least at this one
-(default) value. That's exactly the property
-`verify_decompose_outcome` (see
-[README_METHOD_PROCESSING](../metadata/README_METHOD_PROCESSING.md#verify_decompose_outcome--special-rules-for-_decompose))
-checks structurally already at class-definition time — this test just
-reconfirms it at the level of behavior, not just type matching.
-
-[▲ Back to Contents](#-contents)
-
-➡️ Next: [README_BULK_TEST](README_BULK_TEST.md)
+[⬅️ Back to main README](../../README.md#-testing--test-your-own-composites)

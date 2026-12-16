@@ -1,32 +1,37 @@
-from simplibs.object.exceptions import SimpleRuntimeError
-from simplibs.exception.testing.assert_exception_function import assert_exception_function
-from simplibs.object.testing.containers._validations.raise_inner_value_invalid_path_type import (
-    raise_inner_value_invalid_path_type,
-)
+from typing import Any
+
+import pytest
+
+from simplibs.base.exceptions import SimpleRuntimeError
+from simplibs.exception.testing import assert_exception_function
+from simplibs.object.testing.containers._validations import raise_inner_value_invalid_path_type
+
+ROWS = [
+    # (the whole path, the segment that is not a text, the name of its type)
+    pytest.param(("address", 5), 5, "int", id="number-in-tuple"),
+    pytest.param(["a", None, "c"], None, "NoneType", id="none-in-list"),
+    pytest.param((1.5,), 1.5, "float", id="float-alone"),
+]
 
 
-def test_raise_inner_value_invalid_path_type(subtests) -> None:
-    """Tests that raise_inner_value_invalid_path_type raises SimpleRuntimeError."""
-
-    invalid_path = ("address", 123)
-    invalid_part = 123
-
-    assert_exception_function(
+@pytest.mark.parametrize(("path", "part", "type_name"), ROWS)
+def test_raise_inner_value_invalid_path_type_contract(subtests: Any, path, part, type_name) -> None:
+    exc = assert_exception_function(
         subtests,
         raise_inner_value_invalid_path_type,
-        invalid_params=(invalid_path, invalid_part),
+        invalid_params=(path, part),
         exception_type=SimpleRuntimeError,
-        error_name="INNER VALUE INVALID PATH TYPE ERROR",
+        error_name="OBJECT_TESTING_INNER_VALUE_INVALID_PATH_TYPE_ERROR",
         label="path",
         expected="A string or sequence of string attribute identifiers.",
-        value="int",
+        value=type_name,
         problem=(
             "One or more segments in the provided path are not string identifiers.",
-            "Encountered invalid path segment: 123 of type 'int'.",
+            f"Encountered invalid path segment: {part!r} of type '{type_name}'.",
         ),
         context=(
-            "Full path argument provided: ('address', 123)",
-            "Invalid segment item: 123",
+            f"Full path argument provided: {path!r}",
+            f"Invalid segment item: {part!r}",
         ),
         how_to_fix=(
             "Ensure all path segments are valid string property names.",
@@ -36,3 +41,6 @@ def test_raise_inner_value_invalid_path_type(subtests) -> None:
         exception=TypeError,
         verbose=False,
     )
+
+    # Catchable as the standard type it wraps
+    assert isinstance(exc, TypeError)

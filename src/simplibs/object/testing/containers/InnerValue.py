@@ -1,11 +1,8 @@
-from dataclasses import dataclass
 from typing import Any, Iterable
+from dataclasses import dataclass
 from simplibs.sentinels import UNSET, UnsetType
 # Inners
-from ._validations import (
-    raise_inner_value_empty_path,
-    raise_inner_value_invalid_path_type,
-)
+from ._validations import raise_inner_value_empty_path, raise_inner_value_invalid_path_type
 
 
 @dataclass(frozen=True)
@@ -32,7 +29,7 @@ class InnerValue:
         """
         # 1. Normalize path input into a list of string segments
         if isinstance(self.path, str):
-            parts = self.path.split(".")
+            parts = self.path.split(".") if self.path else ()
         else:
             parts = tuple(self.path)
 
@@ -77,7 +74,7 @@ class InnerValue:
 
 
 _DESIGN_NOTES = """
-# InnerValue (Nested Property Mutation & Assert Value Container)
+# InnerValue — Nested Property Mutation & Assert Value Container
 
 ## Purpose
 Acts as a declarative value-and-path container used during upward/downward reactivity testing, 

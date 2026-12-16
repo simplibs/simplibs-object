@@ -1,18 +1,16 @@
-from .assert_immutable_behavior import assert_immutable_behavior
-from .assert_mutable_behavior import assert_mutable_behavior
+from simplibs.constant.testing import assert_immutable_behavior, assert_mutable_behavior
 
 
 _DESIGN_NOTES = """
-# Testing Asserts Mutability Sub-Package
+# Sub-Package: testing / asserts / mutability
 
 ## Purpose
-Contains assertions for verifying mutability constraints on instances, ensuring read-only properties
-raise proper errors and mutable fields respond correctly to state updates.
+The asserts of the behavior of mutable and immutable instances.
 
 ## Internal Components Registry
 
-| Component                   | Type     | Description                                                               |
-| :-------------------------- | :------- | :------------------------------------------------------------------------ |
-| `assert_immutable_behavior` | Function | Asserts that modifications on locked or immutable instances raise errors. |
-| `assert_mutable_behavior`   | Function | Validates normal assignment and state mutation operations.               |
+| Component                   | Type      | Description                           |
+| :-------------------------- | :-------- | :------------------------------------ |
+| `assert_immutable_behavior` | Re-export | Re-exported from `simplibs-constant`. |
+| `assert_mutable_behavior`   | Re-export | Re-exported from `simplibs-constant`. |
 """

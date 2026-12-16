@@ -1,57 +1,97 @@
-"""
-Tests for `testing/asserts/methods/assert_decompose_value_method.py`.
-"""
+from types import SimpleNamespace
+
 import pytest
-from simplibs.object.testing.asserts.methods.assert_decompose_value_method import (
-    assert_decompose_value_method,
-)
+
+from simplibs.object.testing.asserts.methods import assert_decompose_value_method
+from simplibs.sentinels import UNSET
+
+NAME = "test_decompose_value::"
 
 
-class TestAssertDecomposeValueMethodHappyPath:
-
-    def test_passes_for_valid_decomposeable_class(self, PairObject, subtests):
-        assert_decompose_value_method(subtests, PairObject)
-
-    def test_intro_and_verbose_do_not_affect_outcome(self, PairObject, subtests):
-        assert_decompose_value_method(
-            subtests, PairObject, verbose=False, intro="Suite::"
-        )
+def make_fake(inner_class, decompose, default=2):
+    """A class that has the three things the check reads: the inners, the default and `decompose_value`."""
+    return type(
+        "Fake",
+        (),
+        {"meta": SimpleNamespace(inners=(inner_class,), default=default), "decompose_value": staticmethod(decompose)},
+    )
 
 
-class TestAssertDecomposeValueMethodNoInners:
+def test_a_correct_composite_passes_every_step(recorder, area_class) -> None:
+    assert_decompose_value_method(recorder, area_class)
 
-    def test_fails_when_class_has_no_inners(self, subtests):
-        from types import SimpleNamespace
-
-        fake_class = SimpleNamespace(
-            __name__="FakeEmpty",
-            meta=SimpleNamespace(inners=(), default=0),
-            decompose_value=lambda value: (),
-        )
-
-        with pytest.raises(pytest.fail.Exception, match="must define at least one inner component"):
-            assert_decompose_value_method(
-                subtests,
-                fake_class,
-                verbose=False,
-            )
+    assert recorder.passed == [NAME + "prepare_expected", NAME + "decompose_value", NAME + "compare_with_expected"]
+    assert recorder.failed == {}
 
 
-class TestAssertDecomposeValueMethodMismatch:
+def test_the_intro_is_the_start_of_every_name(recorder, area_class) -> None:
+    assert_decompose_value_method(recorder, area_class, intro="case: ")
 
-    def test_fails_when_decompose_result_does_not_match_expected_defaults(self, subtests):
-        from types import SimpleNamespace
+    assert all(name.startswith("case: " + NAME) for name in recorder.passed)
+    assert len(recorder.passed) == 3
 
-        fake_inner = SimpleNamespace(meta=SimpleNamespace(name_snake="first", default=1))
-        fake_class = SimpleNamespace(
-            __name__="FakeMismatch",
-            meta=SimpleNamespace(inners=(fake_inner,), default=99),
-            decompose_value=lambda value: (999,),
-        )
 
-        with pytest.raises(pytest.fail.Exception, match="does not match expected inner defaults"):
-            assert_decompose_value_method(
-                subtests,
-                fake_class,
-                verbose=False,
-            )
+def test_the_default_of_the_class_is_what_is_decomposed(recorder, width_class) -> None:
+    received: list = []
+    fake = make_fake(width_class, lambda value: received.append(value) or (2,), default=2)
+
+    assert_decompose_value_method(recorder, fake)
+
+    assert received == [2]
+
+
+@pytest.mark.parametrize("kind", ["atom", "no-meta"])
+def test_a_class_without_inners_fails_at_the_first_step_and_stops(recorder, width_class, kind) -> None:
+    assert_decompose_value_method(recorder, width_class if kind == "atom" else int)
+
+    assert recorder.passed == []
+    assert list(recorder.failed) == [NAME + "prepare_expected"]
+    assert "must define at least one inner component" in recorder.failed[NAME + "prepare_expected"]
+
+
+def test_a_decomposition_that_raises_fails_and_the_comparison_is_not_made(recorder, width_class) -> None:
+    def decompose(value):
+        raise ValueError("boom")
+
+    assert_decompose_value_method(recorder, make_fake(width_class, decompose))
+
+    assert recorder.passed == [NAME + "prepare_expected"]
+    assert list(recorder.failed) == [NAME + "decompose_value"]
+    assert recorder.failed[NAME + "decompose_value"].endswith("decompose_value raised an unexpected exception on 'Fake': boom")
+
+
+def test_a_decomposition_that_gives_unset_ends_the_check_without_a_comparison(recorder, width_class) -> None:
+    assert_decompose_value_method(recorder, make_fake(width_class, lambda value: UNSET))
+
+    assert recorder.passed == [NAME + "prepare_expected", NAME + "decompose_value"]
+    assert recorder.failed == {}
+
+
+@pytest.mark.parametrize("wrong", [(5,), (2, 3), [2], ()], ids=["other-value", "too-long", "list", "empty"])
+def test_a_result_that_differs_from_the_inner_defaults_fails_the_comparison(recorder, width_class, wrong) -> None:
+    assert_decompose_value_method(recorder, make_fake(width_class, lambda value: wrong))
+
+    assert recorder.passed == [NAME + "prepare_expected", NAME + "decompose_value"]
+    assert recorder.failed == {
+        NAME + "compare_with_expected": f"Decomposed payload '{wrong!r}' does not match expected inner defaults '(2,)' for 'Fake'."
+    }
+
+
+def test_without_verbose_a_failed_step_raises_at_once(recorder, width_class) -> None:
+    with pytest.raises(pytest.fail.Exception):
+        assert_decompose_value_method(recorder, width_class, verbose=False)
+
+    assert recorder.passed == []
+    assert recorder.failed == {}
+
+
+def test_without_verbose_a_correct_class_passes_quietly(recorder, area_class) -> None:
+    assert_decompose_value_method(recorder, area_class, verbose=False)
+
+    assert recorder.passed == []
+    assert recorder.failed == {}
+
+
+def test_with_the_real_subtests_a_correct_class_passes(subtests, area_class, volume_class) -> None:
+    assert_decompose_value_method(subtests, area_class)
+    assert_decompose_value_method(subtests, volume_class)

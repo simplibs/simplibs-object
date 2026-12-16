@@ -1,19 +1,17 @@
-from simplibs.object.exceptions import SimpleRuntimeError
-from simplibs.exception.testing.assert_exception_function import assert_exception_function
-from simplibs.object.testing.containers._validations.raise_inner_value_empty_path import (
-    raise_inner_value_empty_path,
-)
+from typing import Any
+
+from simplibs.base.exceptions import SimpleRuntimeError
+from simplibs.exception.testing import assert_exception_function
+from simplibs.object.testing.containers._validations import raise_inner_value_empty_path
 
 
-def test_raise_inner_value_empty_path(subtests) -> None:
-    """Tests that raise_inner_value_empty_path raises SimpleRuntimeError."""
-
-    assert_exception_function(
+def test_raise_inner_value_empty_path_contract(subtests: Any) -> None:
+    exc = assert_exception_function(
         subtests,
         raise_inner_value_empty_path,
         invalid_params=(),
         exception_type=SimpleRuntimeError,
-        error_name="INNER VALUE EMPTY PATH ERROR",
+        error_name="OBJECT_TESTING_INNER_VALUE_EMPTY_PATH_ERROR",
         label="path",
         expected="A non-empty string path (e.g. 'address.city') or iterable of path parts.",
         problem=(
@@ -28,3 +26,6 @@ def test_raise_inner_value_empty_path(subtests) -> None:
         exception=ValueError,
         verbose=False,
     )
+
+    # Catchable as the standard type it wraps
+    assert isinstance(exc, ValueError)

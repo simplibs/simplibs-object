@@ -1,12 +1,12 @@
-from typing import Any, TYPE_CHECKING
 import pytest
+from typing import Any, TYPE_CHECKING
 from simplibs.exception.testing import maybe_subtest
 # Outers
 from ...containers.InnerValue import InnerValue
-from ..base.assert_value_change import assert_value_change
+from ..base import assert_value_change, resolve_inner_target
 # Annotations
 if TYPE_CHECKING:
-    from ...._core.protocols import SimpleInstanceLike
+    from ....protocols import SimpleInstanceLike
 
 
 # noinspection PyTypeChecker
@@ -58,7 +58,21 @@ def assert_reactivity_upward(
     if not is_inner_value:
         return
 
-    # 3. Apply inner value change via shared value change assertion
+    # 3. Resolve the inner instance that the path leads to
+    target = resolve_inner_target(
+        subtests,
+        instance,
+        new_value,
+        name=f"{intro}{subintro}resolve_inner",
+        verbose=verbose,
+    )
+
+    # 3.1 Guard clause: Halt execution if the path leads nowhere
+    if target is None:
+        return
+
+    # 4. Apply inner value change on the inner instance via shared value change assertion
+    inner_instance, inner_value = target
     with maybe_subtest(
         subtests,
         name=f"{intro}{subintro}apply_inner_value",
@@ -66,13 +80,13 @@ def assert_reactivity_upward(
     ):
         assert_value_change(
             subtests,
-            instance,
-            value=new_value,
+            inner_instance,
+            value=inner_value,
             verbose=verbose_value_change and verbose,
             intro=intro,
         )
 
-    # 4. Composite root value MUST have changed
+    # 5. Composite root value MUST have changed
     with maybe_subtest(
         subtests,
         name=f"{intro}{subintro}composite_changed",
@@ -86,7 +100,7 @@ def assert_reactivity_upward(
 
 
 _DESIGN_NOTES = """
-# assert_reactivity_upward (Upward State Cascade Gate)
+# assert_reactivity_upward — Upward State Cascade Gate
 
 ## Purpose
 Verifies bottom-up upward reactivity within composite object hierarchies. It guarantees that when 
@@ -97,9 +111,12 @@ recompute the parent composite state, propagating updated values up to the root 
 1. **Initial State Snapshot:** Captures the root instance's current composite value (`instance.value`).
 2. **Type & Guard Gate:** Validates that `new_value` is explicitly provided as an `InnerValue` container, 
    halting execution early via a guard clause if a raw non-inner value is passed.
-3. **Inner Node Mutation:** Passes the `InnerValue` payload to `assert_value_change`. The base assertion resolves 
-   the inner target attribute, pre-validates the candidate inner state, and executes the setter on the child object.
-4. **Root State Mutation Assertion:** Asserts that `instance.value != original_composite_value`, confirming that 
+3. **Path Resolution:** `InnerValue.as_instance_tuple` walks the path (`<part>_instance`) to the inner instance.
+   A path that leads nowhere fails here and halts the pipeline.
+4. **Inner Node Mutation:** Passes that inner instance and the value of the payload to `assert_value_change`,
+   which pre-validates the candidate state and executes the setter on the child object. The assertion of the
+   constant layer acts on the instance it is given and knows nothing of paths.
+5. **Root State Mutation Assertion:** Asserts that `instance.value != original_composite_value`, confirming that 
    the bottom-up recalculation cascade successfully updated the top-level parent state.
 
 ## Pipeline Lifecycle Role
