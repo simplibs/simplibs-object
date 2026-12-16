@@ -7,6 +7,59 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [0.2.0] - 2026-12-16
+
+> `simplibs-object` is now the **composite layer** of the simplibs constants. The single constant, the metaclass
+> machinery, the error classes, the settings and the mixins that this library used to carry itself moved to
+> `simplibs-base`, `simplibs-constant` and `simplibs-mixins`; this library builds on the first two. Version 0.2.0
+> is a preparation for 1.0.0, which will follow when all four libraries are released and checked together.
+
+### 🗑️ Removed
+
+Everything below now lives in the library that is named; `from simplibs.object import …` has to become an import from there.
+
+* **Single constants and the class machinery** → `simplibs-constant` and `simplibs-base`: `SimpleBase`, `SimpleConstant`, `SimpleMeta`, `SimpleBaseMetadata`, `SimpleConstantMetadata`, `make_atom_class`, `create_instance`, and the instance protocols and value-property infrastructure for atoms
+* **Mixins** → `simplibs-mixins`: `SimpleMixin`, all the built-in mixins (`Iterable`, `Mapping`, `Equality`, `Arithmetic`, `Snapshot`, `History`, `Permission`, `ImmutableMethods`, `ImmutableWithInners`, …) and the immutable update methods that return new instances
+* **Error classes** → `simplibs-base`: `SimpleObjectError`, `SimpleDefinitionError`, `SimpleInitializationError`, `SimpleRuntimeError`. The common base for catching every library error is now `SimpleBaseError` of `simplibs-base`; this library defines no error classes of its own
+* **Settings module**: the logging settings and the value-change callback → `simplibs.constant.settings` (see Changed)
+
+### 🔄 Changed
+
+* **Errors**: every failure is a structured card of `simplibs-exception`, raised as `SimpleDefinitionError`, `SimpleInitializationError` or `SimpleRuntimeError` of `simplibs-base`. This library has 51 error names, all starting with `OBJECT_`; those of a single constant (`CONSTANT_…`) come from `simplibs-constant`. A card that wraps a standard exception is also that exception, so `except ValueError`, `except TypeError` and `except AttributeError` keep working
+* **Immutable instances** refuse **every** assignment in their tree, the value and the inners alike, with `CONSTANT_VALUE_LOCKED_ERROR` (also an `AttributeError`). The value property of an immutable instance now has a setter whose only job is this error, as in the constant layer
+* **`logic` and `decompose` of the creators** are accepted in the short form (any callable that takes one positional argument per inner, resp. the value: a lambda, a named function, a `functools.partial`, a built-in) or in the full form `(cls, …)`. The **signature** decides, never the name or the kind of the callable. A callable with neither form ends in `OBJECT_CREATOR_LOGIC_NOT_VALID_ERROR` / `OBJECT_CREATOR_DECOMPOSE_NOT_VALID_ERROR`
+* **Value-change hook** is the one of `simplibs-constant` (`simplibs.constant.settings.on_value_change`). A composite reports the **declared class** and the **stored** value (after `normalize`), and only when the value really changed
+* **Hashable defaults**: the default of a composite is checked for hashing by `simplibs-constant` when the class is first used, for mutable and immutable instances alike; a `list` or `dict` default is refused
+* **Reserved names**: an inner may not be named `Cls` (it would be the parameter `cls` twice); `_type` and `_default` are reserved by the atom, so the composite adds only `_inners`, `_logic` and `_decompose`
+* **Testing**: the asserts of `simplibs-constant` (`assert_instance_creation`, `assert_user_instance_creation`, `assert_validate_method`, `assert_value_change`, `assert_mutable_behavior`, `assert_immutable_behavior`) and `TestMixin` are re-exported, not carried here. `assert_reactivity_upward` finds the inner instance of an `InnerValue` itself and records a new subtest `resolve_inner`; a path that leads nowhere is a failed check
+* **Test data tools**: `random_data_filler` and `randomize_value` need `simplibs-randomize`, which is no longer an optional extra of the whole library but belongs to the `testing` extra
+* **Dependencies**: `simplibs-constant>=0.1.0`, `simplibs-base>=0.1.0`, `simplibs-exception>=1.2.0` (was `1.0.2`), `simplibs-sentinels>=1.0.0`
+
+### ✨ Added
+
+* **Python 3.14**: the classifiers, the CI matrix and the test suite cover 3.11, 3.12, 3.13 and 3.14
+* **Extras**: `testing` (`pytest>=9.0`, `simplibs-randomize>=0.1.1`), `yaml` (`pyyaml>=6.0`) and `dev`; the test kit gives a clear dependency card when the `testing` extra is missing
+* **New error cards**: `OBJECT_CREATOR_LOGIC_NOT_VALID_ERROR`, `OBJECT_CREATOR_DECOMPOSE_NOT_VALID_ERROR`, `OBJECT_BULK_ITEM_IS_NOT_DICT_ERROR`, `OBJECT_BULK_DICT_NOT_VALID_ERROR`
+* **`InnerValue` in `test_value_change`** of `assert_simple_object` and `ObjectCase`: the change is tested on the inner instance that the path points at
+* **`py.typed`** is declared in `package-data`, so it is part of the built wheel
+* **Documentation**: a new main `README.md` (quick start in four levels, structure, error table, related libraries) and detailed references in `docs/`: `README_OBJECT_SIMPLEOBJECT`, `README_OBJECT_AUTOMATE_CREATORS`, `README_OBJECT_BULK`, `README_OBJECT_PROTOCOLS`, and `testing/` with `README_OBJECT_TESTING`, `…_ASSERTS`, `…_CONTAINERS` and `…_TOOLS`
+
+### 🐛 Fixed
+
+* **Bulk creation from JSON and YAML**: an item that was not an object (`[1]`, `- 5`), a misspelt key or a missing `class_name` ended in a bare `TypeError` from the dataclass. Each is now a card that names the position of the item (the cards are also a `TypeError`)
+* **Bulk creation from CSV**: a missing or empty `mutable` column made every instance immutable, while a `BulkCase` is mutable by default. A missing column or an empty cell now keeps the default of the field (`mutable=True`, `return_instance=False`, `as_atom=False`)
+* **`OBJECT_DECOMPOSE_ITEM_TYPE_ERROR` on Python 3.14**: the type of an inner written as a union (`int | float`) was named `Union`; the card now takes the name from the metadata (`int | float`)
+* **`logic` wrapper of the creator**: an inner whose name was also the name used to call the rule hid it and ended in a misleading "the calculation failed" card instead of the card for the reserved name
+* **`assert_simple_object`**: when `test_reactivity_up` and `test_mutability` were given without `test_reactivity_down`, both recorded the steps of the value change under the same subtest names. Each stage that runs now spends the flag, so no two subtests share a name
+
+### 📋 Improved
+
+* **Tests**: 1295 tests with 100 % line and branch coverage (enforced by `fail_under` in `pyproject.toml`), checked on Python 3.11 to 3.14, and with targeted mutation checks of the changed code
+* **CI**: `.github/workflows/tests.yml` runs the suite with coverage on Linux, Windows and macOS with Python 3.11 to 3.14; the README carries the `tests` badge
+* **Packaging**: `pyproject.toml` follows the template of the guide (keywords, classifiers, urls, `readme`, coverage and pytest settings)
+
+---
+
 ## [0.1.2] - 2026-11-18
 
 ### 🐛 Fixed
