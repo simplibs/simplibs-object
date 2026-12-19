@@ -1,5 +1,6 @@
 from typing import Callable, TYPE_CHECKING
 from simplibs.sentinels import UNSET, UnsetType
+from simplibs.constant.shared_api import caller_module
 from simplibs.constant.shared_api import process_validate, validate_class_name_is_str
 # Outers
 from .. import SimpleObject
@@ -23,6 +24,7 @@ def create_object_class(
     value_type: type | UnsetType = UNSET,
     validate: Callable | UnsetType = UNSET,
     decompose: Callable | UnsetType = UNSET,
+    module: str | None = None,
 ) -> "SimpleClassLike":
     """Dynamically creates a SimpleObject composite subclass.
 
@@ -69,6 +71,7 @@ def create_object_class(
 
     # 5. Prepare class namespace blueprint
     namespace = {
+        "__module__": module or caller_module(),
         "_inners": inners,
         "_type": value_type,
         "_logic": classmethod(_logic),

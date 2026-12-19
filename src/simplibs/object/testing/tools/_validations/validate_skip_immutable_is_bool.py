@@ -22,12 +22,10 @@ def validate_skip_immutable_is_bool(
         expected="A boolean value (True or False).",
         value=type(skip_immutable).__name__,
         problem=(
-            "skip_immutable parameter must be a boolean flag.",
+            "skip_immutable parameter must be a boolean flag. "
             f"Received type '{type(skip_immutable).__name__}' instead of 'bool'."
         ),
-        context=(
-            f"Received argument: {skip_immutable!r}",
-        ),
+        context=f"Received argument: {skip_immutable!r}",
         how_to_fix=(
             "Pass True or False for skip_immutable.",
         ),

@@ -34,6 +34,9 @@ def create_simple_object_bulk_from_csv(
     header = lines[0] if lines else ""
     delimiter = ";" if ";" in header and "," not in header else ","
     reader = csv.DictReader(lines, delimiter=delimiter)
+    # 2.1 The names of the columns are read without the spaces around them (`class_name, default`)
+    if reader.fieldnames:
+        reader.fieldnames = [name.strip() for name in reader.fieldnames]
     bulk = []
 
     # 3. One BulkCase per row
@@ -67,6 +70,7 @@ _DESIGN_NOTES = """
 The runner for CSV text with a header. The cells are text, so each column goes through a converter of its own.
 
 ## Notes
+- The names in the header are read without the spaces around them, so `class_name, default` works as `class_name,default`.
 - A CSV file cannot carry a callable, so the columns `validate`, `logic` and `decompose` have to be empty.
 - A switch column that is missing or empty keeps the default of `BulkCase`, so `mutable` is `True` unless the cell says otherwise.
 - The delimiter is `;` when the header has `;` and no `,`, else `,`; the router in `create_simple_object_bulk`

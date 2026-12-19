@@ -40,7 +40,7 @@ def verify_classmethod_for_object(
     raw_method = owner_class.__dict__.get(method_name, UNSET)
     bound_method = getattr(owner_class, method_name)
 
-    # 2. An undefined `_decompose` is allowed: the composite is then not decomposeable
+    # 2. An undefined `_decompose` is allowed: the composite is then not decomposable
     if (
         method_name == "_decompose"
         and raw_method is UNSET

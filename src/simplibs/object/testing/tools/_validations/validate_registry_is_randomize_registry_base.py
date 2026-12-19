@@ -24,12 +24,12 @@ def validate_registry_is_randomize_registry_base(
         expected="None or an instance inheriting from RegistryBase (e.g. LocalRegistry).",
         value=type(registry).__name__,
         problem=(
-            "Provided registry parameter is not a valid simplibs-randomize registry instance.",
+            "Provided registry parameter is not a valid simplibs-randomize registry instance. "
             "Custom randomizer lookup requires a compatible RegistryBase container."
         ),
         context=(
-            f"Received registry argument: {registry!r}",
-            f"Received type: '{type(registry).__name__}'",
+            f"Received registry argument: {registry!r}. "
+            f"Received type: '{type(registry).__name__}'"
         ),
         how_to_fix=(
             "Pass None to use default global RANDOMIZERS registry.",

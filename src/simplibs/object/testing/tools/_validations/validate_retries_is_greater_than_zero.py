@@ -22,12 +22,10 @@ def validate_retries_is_greater_than_zero(
         expected="An integer strictly greater than 0 (e.g. 1, 5, 10).",
         value=retries,
         problem=(
-            "Retries parameter must be a positive non-zero integer.",
+            "Retries parameter must be a positive non-zero integer. "
             f"Received value {retries}, which allows zero attempts for value generation."
         ),
-        context=(
-            f"Configured retries count: {retries}",
-        ),
+        context=f"Configured retries count: {retries}",
         how_to_fix=(
             "Provide a retries value >= 1 (default recommended is 5).",
             "Do not pass zero or negative numbers as retries count."

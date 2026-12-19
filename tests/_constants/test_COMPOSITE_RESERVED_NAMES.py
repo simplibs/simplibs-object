@@ -3,8 +3,8 @@ from simplibs.object._constants import COMPOSITE_RESERVED_NAMES
 
 # The names that only a composite adds to the reserved names of an atom.
 COMPOSITE_ONLY = {
-    "_recalculate_self",
-    "_recalculate_inners",
+    "_compose",
+    "set_inners",
     "_inners",
     "_logic",
     "_decompose",

@@ -10,7 +10,7 @@ def raise_inner_value_empty_path() -> NoReturn:
         label="path",
         expected="A non-empty string path (e.g. 'address.city') or iterable of path parts.",
         problem=(
-            "Provided path evaluated to an empty sequence.",
+            "Provided path evaluated to an empty sequence. "
             "An InnerValue requires a valid target property path to perform navigation."
         ),
         context="Attempted to construct an InnerValue container with an empty string or empty sequence.",

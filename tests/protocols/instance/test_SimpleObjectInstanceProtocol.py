@@ -1,5 +1,7 @@
 import typing
 
+import pytest
+
 from simplibs.base.protocols import SimpleInstanceBaseProtocol
 from simplibs.object.protocols.instance import CompositeInstanceProtocol, SimpleObjectInstanceProtocol
 
@@ -14,5 +16,6 @@ def test_it_adds_no_member_of_its_own() -> None:
     assert not getattr(SimpleObjectInstanceProtocol, "__annotations__", {})
 
 
-def test_it_can_be_checked_at_run_time_and_an_object_has_not_the_shape() -> None:
-    assert not isinstance(object(), SimpleObjectInstanceProtocol)
+def test_it_is_for_static_typing_only_and_isinstance_refuses(area) -> None:
+    with pytest.raises(TypeError):
+        isinstance(area, SimpleObjectInstanceProtocol)

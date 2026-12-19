@@ -193,8 +193,8 @@ def assert_simple_object(
                 intro=intro,
             )
 
-        # Run direct unit test on internal _decompose method if overridden and class is decomposeable
-        if "_decompose" in test_class.__dict__ and test_class.meta.is_decomposeable:
+        # Run direct unit test on internal _decompose method if overridden and class is decomposable
+        if "_decompose" in test_class.__dict__ and test_class.meta.is_decomposable:
             assert_decompose_value_method(
                 subtests,
                 test_class,

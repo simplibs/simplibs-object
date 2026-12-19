@@ -19,7 +19,7 @@ class SimpleObjectMetadataProtocol(
         decompose: The verified `_decompose` classmethod, or `UNSET`.
         inners_params_name: The inner names, in order.
         inners_map: The inner classes by name.
-        is_decomposeable: A value can be assigned to the composite.
+        is_decomposable: A value can be assigned to the composite.
         names_unique: All node names in the tree are unique.
     """
 
@@ -28,7 +28,7 @@ class SimpleObjectMetadataProtocol(
     decompose: Callable
     inners_params_name: "NamesTuple"
     inners_map: "InnersMap"
-    is_decomposeable: bool
+    is_decomposable: bool
     names_unique: bool
     _composite_class_mutable: "CompositeInstanceProtocol"
     _composite_class_immutable: "CompositeInstanceProtocol"
@@ -49,7 +49,7 @@ _DESIGN_NOTES = """
 
 ## Purpose
 What `meta` of a composite class holds besides the metadata of a constant: the inners and their names, the
-verified `_logic` and `_decompose`, whether a value can be assigned (`is_decomposeable`), whether the names
+verified `_logic` and `_decompose`, whether a value can be assigned (`is_decomposable`), whether the names
 in the tree are unique, and the two instance base classes (mutable and immutable).
 
 ## Notes

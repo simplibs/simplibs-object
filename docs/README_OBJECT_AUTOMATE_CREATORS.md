@@ -87,6 +87,7 @@ instance.
 * `mixins` (*tuple*, default `()`): Mixins of the instance; used only with `return_instance=True`.
 * `as_atom` (*bool*, default `False`): The instance has no inners; used only with `return_instance=True`.
 * `mutable` (*bool*, default `True`): `False` makes an instance that refuses every assignment; used only with `return_instance=True`.
+* `module` (*str | None*, default `None`): The `__module__` of the new class, which pickling, `repr` and tools show; `None` takes the module of the code that called the creator.
 
 **Returns:**
 * The new class, or its instance when `return_instance=True`.
@@ -147,6 +148,7 @@ reported as such.
 * `value_type` (*type*, default `UNSET`): The type of the value; inferred from the default result of `logic` when omitted.
 * `validate` (*Callable*, default `UNSET`): The rule of the value.
 * `decompose` (*Callable*, default `UNSET`): The way back; without it the composite cannot be assigned a value.
+* `module` (*str | None*, default `None`): The `__module__` of the new class; `None` takes the module of the code that called the creator.
 
 **Returns:**
 * `type`: The new composite class, a subclass of `SimpleObject`.

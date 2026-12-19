@@ -27,7 +27,7 @@ def test_a_composite_without_decompose_refuses(width_class, height_class) -> Non
     with pytest.raises(SimpleRuntimeError) as caught:
         decompose_value(plain, 15)
 
-    assert caught.value.error_name == "OBJECT_COMPOSITE_NOT_DECOMPOSEABLE_ERROR"
+    assert caught.value.error_name == "OBJECT_COMPOSITE_NOT_DECOMPOSABLE_ERROR"
 
 
 def test_a_composite_with_an_inner_that_cannot_decompose_refuses(width_class, height_class) -> None:
@@ -43,7 +43,7 @@ def test_a_composite_with_an_inner_that_cannot_decompose_refuses(width_class, he
     with pytest.raises(SimpleRuntimeError) as caught:
         decompose_value(outer, 12)
 
-    assert caught.value.error_name == "OBJECT_COMPOSITE_NOT_DECOMPOSEABLE_ERROR"
+    assert caught.value.error_name == "OBJECT_COMPOSITE_NOT_DECOMPOSABLE_ERROR"
 
 
 @pytest.mark.parametrize("value", ["x", 1.5, None, [15]], ids=["text", "float", "none", "list"])

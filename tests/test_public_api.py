@@ -39,6 +39,7 @@ DOMAINS: dict[str, set[str]] = {
     "protocols": {
         # Protocols of a composite class, of its instance and of its metadata
         "SimpleObjectProtocol",
+        "SimpleObjectMembersProtocol",
         "CompositeInstanceProtocol",
         "SimpleObjectInstanceProtocol",
         "SimpleObjectMetadataProtocol",

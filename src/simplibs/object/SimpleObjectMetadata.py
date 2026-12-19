@@ -1,4 +1,5 @@
 from functools import partial
+from threading import RLock
 from typing import TYPE_CHECKING
 from simplibs.sentinels import UNSET
 from simplibs.base import InstanceProfile
@@ -18,6 +19,10 @@ if TYPE_CHECKING:
     from .protocols import SimpleObjectMetadataProtocol, CompositeInstanceProtocol
 
 
+# Reentrant: a composite class is made from the classes of its inners, which may be composites
+_COMPOSITE_CLASS_LOCK = RLock()
+
+
 class SimpleObjectMetadata(SimpleConstantMetadata):
     """The metadata of a composite class: the fields of a constant plus the inners and the methods.
 
@@ -30,7 +35,7 @@ class SimpleObjectMetadata(SimpleConstantMetadata):
         "decompose",
         "inners_params_name",
         "inners_map",
-        "is_decomposeable",
+        "is_decomposable",
         "names_unique",
         "_composite_class_mutable",
         "_composite_class_immutable",
@@ -86,10 +91,10 @@ class SimpleObjectMetadata(SimpleConstantMetadata):
         )
 
         # 8. A value can be assigned only when this class and all inner composites can decompose
-        self.is_decomposeable = (
+        self.is_decomposable = (
             self.decompose is not UNSET
             and all(
-                inner.meta.is_constant or inner.meta.is_decomposeable
+                inner.meta.is_constant or inner.meta.is_decomposable
                 for inner in self.inners
             )
         )
@@ -103,6 +108,7 @@ class SimpleObjectMetadata(SimpleConstantMetadata):
             expected_kwargs_defaults={"return_bool": False},
             expected_return_type=bool | None,
             test_value=(self.default,),
+            test_kwargs={"return_bool": True},
             owner_class=self.owner_class,
             outcome_verifier=partial(
                 validate_composite_default_is_accepted_by_rule,
@@ -152,17 +158,21 @@ class SimpleObjectMetadata(SimpleConstantMetadata):
     def composite_class_mutable(self: "SimpleObjectMetadataProtocol") -> "CompositeInstanceProtocol":
         """The composite base class of mutable instances; made on first use."""
         if self._composite_class_mutable is UNSET:
-            self._composite_class_mutable = make_composite_class(self.owner_class.__metadata__)
+            with _COMPOSITE_CLASS_LOCK:
+                if self._composite_class_mutable is UNSET:
+                    self._composite_class_mutable = make_composite_class(self.owner_class.__metadata__)
         return self._composite_class_mutable
 
     @property
     def composite_class_immutable(self: "SimpleObjectMetadataProtocol") -> "CompositeInstanceProtocol":
         """The composite base class of immutable instances; made on first use."""
         if self._composite_class_immutable is UNSET:
-            self._composite_class_immutable = make_composite_class(
-                self.owner_class.__metadata__,
-                mutable=False,
-            )
+            with _COMPOSITE_CLASS_LOCK:
+                if self._composite_class_immutable is UNSET:
+                    self._composite_class_immutable = make_composite_class(
+                        self.owner_class.__metadata__,
+                        mutable=False,
+                    )
         return self._composite_class_immutable
 
 
@@ -180,7 +190,7 @@ class: the atom (a composite called with `as_atom=True`) or the composite.
 | `inners` | The inner classes, in order |
 | `inners_map`, `inners_params_name` | The inners by name, and the names in order |
 | `logic`, `decompose` | The verified classmethods; `decompose` is `UNSET` when not defined |
-| `is_decomposeable` | A value can be assigned to the composite |
+| `is_decomposable` | A value can be assigned to the composite |
 | `names_unique` | All node names in the tree are unique |
 | `_composite_class_mutable`, `_composite_class_immutable` | The cached composite classes |
 

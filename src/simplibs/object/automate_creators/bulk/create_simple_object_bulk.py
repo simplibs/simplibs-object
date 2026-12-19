@@ -63,7 +63,9 @@ def create_simple_object_bulk(
 
         # 2.2 CSV has `class_name` and a separator in its first line
         first_line = cleaned.splitlines()[0] if cleaned else ""
-        if "class_name" in first_line and ("," in first_line or ";" in first_line):
+        if first_line.strip().strip('"') == "class_name" or (
+            "class_name" in first_line and ("," in first_line or ";" in first_line)
+        ):
             return create_simple_object_bulk_from_csv(cleaned)
 
         # 2.3 The rest is read as YAML

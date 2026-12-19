@@ -1,5 +1,5 @@
 from typing import Protocol, Any, runtime_checkable, TYPE_CHECKING
-from simplibs.constant.protocols import SimpleConstantProtocol
+from simplibs.constant.protocols import SimpleConstantProtocol, SimpleConstantMembersProtocol
 # Outers
 from ..methods import LogicSignature, P, R
 # Annotations
@@ -8,18 +8,13 @@ if TYPE_CHECKING:
     from ..alias_typings import InnersTuple
 
 
-@runtime_checkable
-class SimpleObjectProtocol(
-    SimpleConstantProtocol,
+class SimpleObjectMembersProtocol(
+    SimpleConstantMembersProtocol,
     Protocol
 ):
-    """The shape of a composite class: `_inners`, `_logic`, `_decompose` and the two methods.
+    """The members of `SimpleObjectProtocol` that an instance has too, without the call of the class."""
 
-    Attributes:
-        _inners: The inner classes.
-        __mro__: The method resolution order.
-        meta: The metadata of the class.
-    """
+    meta: "SimpleMetadataLike"
 
     _inners: "InnersTuple"
 
@@ -52,7 +47,21 @@ class SimpleObjectProtocol(
         ...
 
     __mro__: Any
-    meta: "SimpleMetadataLike"
+
+
+@runtime_checkable
+class SimpleObjectProtocol(
+    SimpleObjectMembersProtocol,
+    SimpleConstantProtocol,
+    Protocol
+):
+    """The shape of a composite class: `_inners`, `_logic`, `_decompose` and the two methods.
+
+    Attributes:
+        _inners: The inner classes.
+        __mro__: The method resolution order.
+        meta: The metadata of the class.
+    """
 
 
 _DESIGN_NOTES = """

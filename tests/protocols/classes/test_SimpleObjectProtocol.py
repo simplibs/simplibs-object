@@ -2,24 +2,28 @@ import typing
 
 import pytest
 
-from simplibs.constant.protocols import SimpleConstantProtocol
-from simplibs.object.protocols.classes import SimpleObjectProtocol
+from simplibs.constant.protocols import SimpleConstantMembersProtocol, SimpleConstantProtocol
+from simplibs.object.protocols.classes import SimpleObjectMembersProtocol, SimpleObjectProtocol
 
 CLASSMETHODS = {"_logic", "_decompose", "calculate_value", "decompose_value"}
 ANNOTATED = {"_inners", "__mro__", "meta"}
 
 
-def test_it_extends_the_protocol_of_a_constant_class() -> None:
-    assert SimpleObjectProtocol.__bases__ == (SimpleConstantProtocol, typing.Protocol)
+def test_it_is_the_members_of_a_composite_class_together_with_the_protocol_of_a_constant_class() -> None:
+    assert SimpleObjectProtocol.__bases__ == (SimpleObjectMembersProtocol, SimpleConstantProtocol, typing.Protocol)
+
+
+def test_the_members_extend_the_members_of_a_constant_class() -> None:
+    assert SimpleObjectMembersProtocol.__bases__ == (SimpleConstantMembersProtocol, typing.Protocol)
 
 
 def test_it_declares_exactly_these_classmethods() -> None:
-    declared = {name for name, value in vars(SimpleObjectProtocol).items() if isinstance(value, classmethod) and not name.startswith("__")}
+    declared = {name for name, value in vars(SimpleObjectMembersProtocol).items() if isinstance(value, classmethod) and not name.startswith("__")}
     assert declared == CLASSMETHODS
 
 
 def test_it_declares_exactly_these_attributes() -> None:
-    assert set(SimpleObjectProtocol.__annotations__) == ANNOTATED
+    assert set(SimpleObjectMembersProtocol.__annotations__) == ANNOTATED
 
 
 def test_a_composite_class_has_the_shape(area_class) -> None:

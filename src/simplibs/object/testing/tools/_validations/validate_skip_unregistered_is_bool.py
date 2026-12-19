@@ -22,12 +22,10 @@ def validate_skip_unregistered_is_bool(
         expected="A boolean value (True or False).",
         value=type(skip_unregistered).__name__,
         problem=(
-            "skip_unregistered parameter must be a boolean flag.",
+            "skip_unregistered parameter must be a boolean flag. "
             f"Received type '{type(skip_unregistered).__name__}' instead of 'bool'."
         ),
-        context=(
-            f"Received argument: {skip_unregistered!r}",
-        ),
+        context=f"Received argument: {skip_unregistered!r}",
         how_to_fix=(
             "Pass True or False for skip_unregistered.",
         ),

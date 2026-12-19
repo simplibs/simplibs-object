@@ -1,6 +1,6 @@
 # Inners
 from .alias_typings import InnersMap, InnersTuple, NamesSet, NamesTuple, PathTuple, ValidTypes
-from .classes import SimpleObjectProtocol, SimpleClassLike, SimpleClassType
+from .classes import SimpleObjectProtocol, SimpleObjectMembersProtocol, SimpleClassLike, SimpleClassType
 from .metadata import SimpleObjectMetadataProtocol, SimpleMetadataLike
 from .instance import (
     InstanceBaseProtocol,
@@ -23,6 +23,7 @@ __all__ = [
     "ValidTypes",
     # classes
     "SimpleObjectProtocol",
+    "SimpleObjectMembersProtocol",
     "SimpleClassLike",
     "SimpleClassType",
     # metadata

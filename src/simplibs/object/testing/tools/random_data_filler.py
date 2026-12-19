@@ -1,4 +1,6 @@
+from ._validations import raise_instance_not_writable
 from typing import TYPE_CHECKING
+from simplibs.base.exceptions import SimpleRuntimeError
 from simplibs.randomize import RegistryBase
 from simplibs.sentinels import UNSET
 from simplibs.constant import SimpleConstant
@@ -72,11 +74,13 @@ def random_data_filler(
 
     if skip_immutable and (is_immutable or is_locked):
         return instance
+    if is_immutable or is_locked:
+        raise_instance_not_writable(instance)
 
     # ------------------------------------------------------------
     # 3. Leaf Constant & Decomposable Composite Direct Randomization
     # ------------------------------------------------------------
-    if instance.meta.is_constant or instance.meta.is_decomposeable:
+    if instance.meta.is_constant:
         randomize_value(
             instance,
             retries=retries,
@@ -84,6 +88,20 @@ def random_data_filler(
             skip_unregistered=skip_unregistered,
             validate=False,
         )
+    elif instance.meta.is_decomposable:
+        # 3.1 Best effort: a random value of a composite often cannot be split into its inners (a locked
+        #     inner, a lossy `_decompose`), and the write refuses it. The inners are filled in step 4 anyway.
+        try:
+            randomize_value(
+                instance,
+                retries=retries,
+                registry=registry,
+                skip_unregistered=skip_unregistered,
+                validate=False,
+            )
+        except SimpleRuntimeError as error:
+            if error.error_name != "OBJECT_RANDOMIZE_RANDOM_DATA_FILLER_EXHAUSTED_ERROR":
+                raise
 
     # ------------------------------------------------------------
     # 4. Recursive Composite Children Traversal
@@ -127,7 +145,10 @@ schema-compliant random data.
    for performance optimization.
 2. **Immutability Protection:** Bypasses nodes when `skip_immutable=True` if the node is marked immutable (`__is_mutable__ == False`) 
    or locked (`_locked == True`).
-3. **Top-Down Assignment:** For constant nodes or decomposable composites, invokes `randomize_value(...)`.
+3. **Top-Down Assignment:** For constant nodes, invokes `randomize_value(...)`; a failure to find a value is an error.
+   For a decomposable composite it is a best effort: a random value often cannot be split into the inners
+   (a locked inner, a lossy `_decompose`), and the write refuses it, so the exhausted attempts are ignored
+   and the inners are filled in the next step.
 4. **Bottom-Up Propagation:** Iterates through `instance.meta.inners`, fetching private attributes (`inner.meta.name_private`), 
    and recurses down child nodes to trigger upward reactivity updates across the tree.
 

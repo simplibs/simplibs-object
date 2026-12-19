@@ -1,6 +1,6 @@
 from typing import TYPE_CHECKING, Any
 # Outers
-from .._validations import raise_class_not_decomposeable, validate_decompose_result
+from .._validations import raise_class_not_decomposable, validate_decompose_result
 # Annotations
 if TYPE_CHECKING:
     from ..protocols import SimpleObjectProtocol
@@ -21,8 +21,8 @@ def decompose_value(
     """
 
     # 1. A composite that cannot decompose refuses
-    if not cls.meta.is_decomposeable:
-        raise_class_not_decomposeable(cls.meta)
+    if not cls.meta.is_decomposable:
+        raise_class_not_decomposable(cls.meta)
 
     # 2. The value has to be valid
     cls.validate(value)
@@ -46,8 +46,8 @@ The body of the classmethod `SimpleObject.decompose_value`; the setter of a comp
 method to push a value down into the inners.
 
 ## When It Refuses
-`is_decomposeable` is true only when the class defines `_decompose` and every inner composite is
-decomposeable as well. Otherwise `raise_class_not_decomposeable` ends the call.
+`is_decomposable` is true only when the class defines `_decompose` and every inner composite is
+decomposable as well. Otherwise `raise_class_not_decomposable` ends the call.
 
 ## The Result Is Checked
 A result that is not a tuple with one item per inner ends the call in `validate_decompose_result`; without

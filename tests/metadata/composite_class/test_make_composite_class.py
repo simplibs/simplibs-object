@@ -49,19 +49,21 @@ def test_there_are_the_properties_of_every_inner_and_the_value(area_class, mutab
         assert isinstance(vars(result)[name], property)
 
 
-def test_a_mutable_class_can_recalculate(area_class) -> None:
+def test_a_mutable_class_can_be_written_by_the_planned_writes(area_class) -> None:
     result = make_composite_class(area_class.meta)
 
-    assert callable(vars(result)["_recalculate_self"])
-    assert callable(vars(result)["_recalculate_inners"])
+    for name in ("_compose", "_copy_values", "_plan_down", "set_inners"):
+        assert callable(vars(result)[name])
     assert vars(result)["value"].fset is not None
 
 
-def test_an_immutable_class_cannot_recalculate_and_cannot_be_set(area_class) -> None:
+def test_an_immutable_class_can_calculate_and_copy_but_cannot_be_written(area_class) -> None:
     result = make_composite_class(area_class.meta, mutable=False)
 
-    assert "_recalculate_self" not in vars(result)
-    assert "_recalculate_inners" not in vars(result)
+    assert callable(vars(result)["_compose"])
+    assert callable(vars(result)["_copy_values"])
+    assert "_plan_down" not in vars(result)
+    assert "set_inners" not in vars(result)
     assert vars(result)["value"].fset is not None
     assert vars(result)["width"].fset is not None
     assert vars(result)["width_instance"].fset is None

@@ -168,3 +168,20 @@ def test_a_direct_child_has_to_declare_the_inners(width_class) -> None:
 def test_a_class_of_the_creator_and_a_class_written_by_hand_agree(area_class, made_area) -> None:
     assert area_class().value == made_area().value
     assert area_class.decompose_value(15) == made_area.decompose_value(15)
+
+
+@pytest.mark.parametrize("name", ["calculate_value", "decompose_value", "set_inners", "_compose", "init_mixins", "_copy_values", "_clone"])
+def test_a_class_may_not_declare_a_name_that_the_composite_keeps_for_itself(width_class, height_class, name) -> None:
+    with pytest.raises(SimpleDefinitionError) as caught:
+        type(
+            "Bad",
+            (SimpleObject,),
+            {
+                "_type": int,
+                "_inners": (width_class, height_class),
+                "_logic": classmethod(lambda cls, width, height: width * height),
+                name: 5,
+            },
+        )
+
+    assert caught.value.error_name == "BASE_META_RESERVED_ATTRIBUTE_ERROR"

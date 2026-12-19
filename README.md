@@ -15,21 +15,21 @@ node, and a mistake in the definition is an error when the class is written, not
 ```python
 from simplibs.object import create_simple_object
 
-Width = create_simple_object("Width", default=2, value_type=int)
-Height = create_simple_object("Height", default=3, value_type=int)
-Area = create_simple_object(
-    "Area",
-    inners=(Width, Height),
-    logic=lambda width, height: width * height,
-    decompose=lambda value: (value // 3, 3),
+Hours = create_simple_object("Hours", default=1, value_type=int, validate=lambda value: value >= 0)
+Minutes = create_simple_object("Minutes", default=30, value_type=int, validate=lambda value: 0 <= value < 60)
+Duration = create_simple_object(
+    "Duration",
+    inners=(Hours, Minutes),
+    logic=lambda hours, minutes: hours * 60 + minutes,     # the value: all in minutes
+    decompose=lambda value: (value // 60, value % 60),     # and the way back
 )
 
-area = Area()
-area.value                    # -> 6
-area.width = 5
-area.value                    # -> 15
-area.value = 30
-area.width                    # -> 10
+duration = Duration()
+duration.value                # -> 90
+duration.hours = 2
+duration.value                # -> 150
+duration.value = 200
+(duration.hours, duration.minutes)   # -> (3, 20)
 ```
 
 > The composite layer stands on [`simplibs-constant`](https://pypi.org/project/simplibs-constant/), which gives the
@@ -47,7 +47,9 @@ rule that ties the parts together lives in a comment. `simplibs-object` takes th
 * **One source of truth.** The value of a composite is calculated from its inners and never stored twice, so
   there is nothing to forget to update.
 * **Both directions.** A change of an inner reaches the composite; a value given to the composite is split by
-  `_decompose` and reaches the inners. The value is checked before anything changes, so a refused write changes nothing.
+  `_decompose` and reaches the inners. A write is one step: the new state of the whole tree is planned and checked
+  first, so a refused write changes nothing, and `set_inners` changes several inners at once when a rule binds them together.
+* **The value is what the inners say.** A composite never keeps a value that its inners do not give: when `_decompose` rounds, the composite holds the value that `_logic` calculates from the parts, so `area.value = 31` can read back `30`. The value is checked, the functions `_logic` and `_decompose` are a contract that has to hold for every value the inners accept.
 * **Checked when written.** The class body is verified when the class is made: the names of the inners, the
   parameters of `_logic`, its result for the defaults, and a `_decompose` that does not fit it are errors at that line.
 * **A composite is a constant.** Types, `_validate` and immutability work as in `simplibs-constant`; a
@@ -59,9 +61,9 @@ rule that ties the parts together lives in a comment. `simplibs-object` takes th
 * **Layers that only look left.** `base` ← `constant` ← `object` — every layer imports only from those before it.
 
 ```python
-Plain = create_simple_object("Plain", inners=(Width, Height), logic=lambda width, height: width + height)
+Plain = create_simple_object("Plain", inners=(Hours, Minutes), logic=lambda hours, minutes: hours + minutes)
 Plain().value = 7             # -> raises: no `decompose`, so a value cannot be assigned
-create_simple_object("Bad", default=1, inners=(Width,), logic=lambda width: width)   # -> raises: a composite takes no default
+create_simple_object("Bad", default=1, inners=(Hours,), logic=lambda hours: hours)   # -> raises: a composite takes no default
 ```
 
 ---
@@ -73,7 +75,7 @@ pip install simplibs-object
 ```
 
 Requires Python 3.11+. Runtime dependencies (installed automatically):
-[`simplibs-constant`](https://pypi.org/project/simplibs-constant/) (the constants that a composite is made of),
+[`simplibs-constant`](https://pypi.org/project/simplibs-constant/) 1.0 or newer (the constants that a composite is made of),
 [`simplibs-base`](https://pypi.org/project/simplibs-base/) (the metadata and instance machinery),
 [`simplibs-exception`](https://pypi.org/project/simplibs-exception/) (the error cards),
 [`simplibs-sentinels`](https://pypi.org/project/simplibs-sentinels/) (`UNSET`).
@@ -91,13 +93,13 @@ Optional extras: `pip install "simplibs-object[testing]"` for the test kit (`pyt
 ```python
 from simplibs.object import create_simple_object
 
-Width = create_simple_object("Width", default=2, value_type=int)
-Height = create_simple_object("Height", default=3, value_type=int)
-Area = create_simple_object("Area", inners=(Width, Height), logic=lambda width, height: width * height)
+Hours = create_simple_object("Hours", default=1, value_type=int)
+Minutes = create_simple_object("Minutes", default=30, value_type=int)
+Duration = create_simple_object("Duration", inners=(Hours, Minutes), logic=lambda hours, minutes: hours * 60 + minutes)
 
-Area().value                  # -> 6
-Area.calculate_value(4, 5)    # -> 20
-Area.calculate_value(height=2)  # -> 4
+Duration().value              # -> 90
+Duration.calculate_value(2, 15)   # -> 135
+Duration.calculate_value(minutes=10)  # -> 70
 ```
 
 ### Level 2: The same, written as a class
@@ -107,37 +109,41 @@ from simplibs.constant import SimpleConstant
 from simplibs.object import SimpleObject
 
 
-class Width(SimpleConstant):
+class Hours(SimpleConstant):
     _type = int
-    _default = 2
+    _default = 1
 
 
-class Height(SimpleConstant):
+class Minutes(SimpleConstant):
     _type = int
-    _default = 3
-
-
-class Area(SimpleObject):
-    _type = int
-    _inners = (Width, Height)
-
-    @classmethod
-    def _logic(cls, width, height):
-        return width * height
-
-    @classmethod
-    def _decompose(cls, value):
-        return value // 3, 3
+    _default = 30
 
     @classmethod
     def _validate(cls, value, *, return_bool=False):
-        return value > 0
+        return 0 <= value < 60
 
 
-area = Area()
-area.value = 30
-(area.width, area.height)     # -> (10, 3)
-area.value = -3               # -> raises: the rule `_validate` rejects it
+class Duration(SimpleObject):
+    _type = int
+    _inners = (Hours, Minutes)
+
+    @classmethod
+    def _logic(cls, hours, minutes):
+        return hours * 60 + minutes
+
+    @classmethod
+    def _decompose(cls, value):
+        return value // 60, value % 60
+
+    @classmethod
+    def _validate(cls, value, *, return_bool=False):
+        return value >= 0
+
+
+duration = Duration()
+duration.value = 200
+(duration.hours, duration.minutes)   # -> (3, 20)
+duration.value = -3                  # -> raises: the rule `_validate` rejects it
 ```
 
 ### Level 3: A tree, and what immutable means
@@ -145,31 +151,32 @@ area.value = -3               # -> raises: the rule `_validate` rejects it
 ```python
 from simplibs.object import create_simple_object
 
-Width = create_simple_object("Width", default=2, value_type=int)
-Height = create_simple_object("Height", default=3, value_type=int)
-Depth = create_simple_object("Depth", default=4, value_type=int)
-Area = create_simple_object(
-    "Area",
-    inners=(Width, Height),
-    logic=lambda width, height: width * height,
-    decompose=lambda value: (value // 3, 3),
+Hours = create_simple_object("Hours", default=1, value_type=int, validate=lambda value: value >= 0)
+Minutes = create_simple_object("Minutes", default=30, value_type=int, validate=lambda value: 0 <= value < 60)
+Seconds = create_simple_object("Seconds", default=15, value_type=int, validate=lambda value: 0 <= value < 60)
+Duration = create_simple_object(
+    "Duration",
+    inners=(Hours, Minutes),
+    logic=lambda hours, minutes: hours * 60 + minutes,
+    decompose=lambda value: (value // 60, value % 60),
 )
-Volume = create_simple_object(
-    "Volume",
-    inners=(Area, Depth),
-    logic=lambda area, depth: area * depth,
-    decompose=lambda value: (value // 4, 4),
+Timer = create_simple_object(
+    "Timer",
+    inners=(Duration, Seconds),
+    logic=lambda duration, seconds: duration * 60 + seconds,
+    decompose=lambda value: (value // 60, value % 60),
 )
 
-volume = Volume()
-volume.value                  # -> 24
-volume.area_instance.width = 5
-volume.value                  # -> 60
-volume.value = 48
-(volume.area, volume.depth)   # -> (12, 4)
+timer = Timer()
+timer.value                   # -> 5415
+timer.duration_instance.hours = 2
+timer.value                   # -> 9015
+timer.value = 3725
+(timer.duration, timer.seconds)   # -> (62, 5)
+timer.duration_instance.hours     # -> 1
 
-frozen = Volume(mutable=False)
-frozen.area_instance.width = 9   # -> raises: an immutable tree refuses every node
+frozen = Timer(mutable=False)
+frozen.duration_instance.hours = 9   # -> raises: an immutable tree refuses every node
 ```
 
 ### Level 4: Many classes at once, and a test
@@ -181,15 +188,15 @@ classes = create_simple_object_bulk("class_name,default,value_type\nWidth,2,int\
 [cls().value for cls in classes]     # -> [2, 'box']
 
 
-def test_area(subtests):
+def test_duration(subtests):
     from simplibs.object.testing import InnerValue, assert_simple_object
 
     assert_simple_object(
         subtests,
-        Area,
-        test_value_change=12,
-        test_reactivity_up=InnerValue("width", 5),
-        test_reactivity_down=24,
+        Duration,
+        test_value_change=125,
+        test_reactivity_up=InnerValue("hours", 5),
+        test_reactivity_down=200,
     )
 ```
 
@@ -242,16 +249,19 @@ class SimpleObject(SimpleConstant):
     def calculate_value(cls, *args, **kwargs): ...   # the value for given inners, without an instance
     @classmethod
     def decompose_value(cls, value): ...             # the inners for a given value, without an instance
+    def set_inners(self, **values): ...              # on an instance: several inners at once, checked as a whole
 ```
 
 | Instance | What it is |
 |----------|------------|
-| `Area()` | a mutable composite, with the inners as attributes |
-| `Area(mutable=False)` | an instance that refuses every assignment in its tree |
-| `Area(as_atom=True)` | the composite seen from outside: a value and no inners |
-| `area.value`, `area.width` | the value, and the value of an inner |
-| `area.width_instance` | the inner itself, for a deeper tree |
-| `Area.meta` | the metadata of the class (inners, default, type, …) |
+| `Duration()` | a mutable composite, with the inners as attributes |
+| `Duration(mutable=False)` | an instance that refuses every assignment in its tree |
+| `Duration(as_atom=True)` | the composite seen from outside: a value and no inners |
+| `duration.value`, `duration.hours` | the value, and the value of an inner |
+| `duration.hours_instance` | the inner itself, for a deeper tree |
+| `duration.set_inners(hours=2, minutes=15)` | several inners at once, so a rule that binds them sees only the final state |
+| `copy.deepcopy(duration)` | an independent tree with the same values and locks |
+| `Duration.meta` | the metadata of the class (inners, default, type, …) |
 
 ➡️ Full reference: [README_OBJECT_SIMPLEOBJECT](https://github.com/simplibs/simplibs-object/blob/main/docs/README_OBJECT_SIMPLEOBJECT.md)
 
@@ -293,7 +303,7 @@ The protocols of `simplibs-base` and `simplibs-constant` are re-exported, so one
 | Group | Names |
 |-------|-------|
 | Aliases (6) | `InnersMap`, `InnersTuple`, `NamesSet`, `NamesTuple`, `PathTuple`, `ValidTypes` |
-| Classes (3) | `SimpleObjectProtocol`, `SimpleClassLike`, `SimpleClassType` |
+| Classes (4) | `SimpleObjectProtocol`, `SimpleObjectMembersProtocol`, `SimpleClassLike`, `SimpleClassType` |
 | Metadata (2) | `SimpleObjectMetadataProtocol`, `SimpleMetadataLike` |
 | Instances (7) | `InstanceBaseProtocol`, `AtomInstanceProtocol`, `CompositeInstanceProtocol`, `SimpleInstanceBaseProtocol`, `SimpleObjectInstanceProtocol`, `SimpleInstanceLike`, `SimpleInstanceType` |
 | Methods (4) | `ClassMethodProtocol`, `LogicSignature`, `P`, `R` |
@@ -347,7 +357,7 @@ The errors of a single constant (`CONSTANT_…`) come from
 | `OBJECT_CALCULATE_DUPLICATE_ARGUMENT_ERROR` | `SimpleRuntimeError` | `ValueError` | `calculate_value` gets an inner twice, by position and by name. |
 | `OBJECT_CALCULATE_TOO_MANY_ARGS_ERROR` | `SimpleRuntimeError` | `ValueError` | `calculate_value` gets more positional arguments than the class has inners. |
 | `OBJECT_CALCULATE_UNKNOWN_PARAMETER_ERROR` | `SimpleRuntimeError` | `ValueError` | `calculate_value` gets a keyword that is not the name of an inner. |
-| `OBJECT_COMPOSITE_NOT_DECOMPOSEABLE_ERROR` | `SimpleRuntimeError` | `TypeError` | A value is assigned to a composite without `_decompose`, or `decompose_value` is called on it. |
+| `OBJECT_COMPOSITE_NOT_DECOMPOSABLE_ERROR` | `SimpleRuntimeError` | `TypeError` | A value is assigned to a composite without `_decompose`, or `decompose_value` is called on it. |
 | `OBJECT_CREATOR_CALCULATE_DEFAULT_FAILED_ERROR` | `SimpleDefinitionError` | the original exception | `logic` raises while the creator runs it with the defaults of the inners to find the type of the value. |
 | `OBJECT_CREATOR_COMPOSITE_HAS_INNERS_ERROR` | `SimpleDefinitionError` | `ValueError` | `inners` is `UNSET` or `None` for a composite. |
 | `OBJECT_CREATOR_COMPOSITE_HAS_LOGIC_ERROR` | `SimpleDefinitionError` | `ValueError` | `logic` is `UNSET` or `None` for a composite. |
@@ -374,6 +384,7 @@ The errors of a single constant (`CONSTANT_…`) come from
 | `OBJECT_INNERS_NOT_TUPLE_ERROR` | `SimpleDefinitionError` | `TypeError` | `_inners` is not a tuple. |
 | `OBJECT_METHOD_NOT_DEFINED_ERROR` | `SimpleDefinitionError` | `AttributeError` | The class does not define `_logic`. |
 | `OBJECT_RANDOMIZE_INSTANCE_IS_SIMPLE_CONSTANT_BASE_ERROR` | `SimpleRuntimeError` | `TypeError` | `random_data_filler` gets something that is not a simple instance. |
+| `OBJECT_RANDOMIZE_INSTANCE_NOT_WRITABLE_ERROR` | `SimpleRuntimeError` | `ValueError` | `random_data_filler` is told not to skip immutable instances and gets an immutable or locked one. |
 | `OBJECT_RANDOMIZE_RANDOM_DATA_FILLER_EXHAUSTED_ERROR` | `SimpleRuntimeError` | `RuntimeError` | No valid, distinct value was found in `retries` attempts. |
 | `OBJECT_RANDOMIZE_REGISTRY_IS_RANDOMIZE_REGISTRY_BASE_ERROR` | `SimpleRuntimeError` | `TypeError` | `registry` is not a `simplibs-randomize` registry. |
 | `OBJECT_RANDOMIZE_RETRIES_IS_GREATER_THAN_ZERO_ERROR` | `SimpleRuntimeError` | `ValueError` | `retries` is zero or negative. |
@@ -382,6 +393,7 @@ The errors of a single constant (`CONSTANT_…`) come from
 | `OBJECT_RANDOMIZE_SKIP_UNREGISTERED_IS_BOOL_ERROR` | `SimpleRuntimeError` | `TypeError` | `skip_unregistered` is not a `bool`. |
 | `OBJECT_TESTING_INNER_VALUE_EMPTY_PATH_ERROR` | `SimpleRuntimeError` | `ValueError` | An `InnerValue` has an empty path. |
 | `OBJECT_TESTING_INNER_VALUE_INVALID_PATH_TYPE_ERROR` | `SimpleRuntimeError` | `TypeError` | A segment of the path of an `InnerValue` is not a string. |
+| `OBJECT_UNKNOWN_INNER_NAME_ERROR` | `SimpleRuntimeError` | `KeyError` | `set_inners` gets a name that is not a direct inner. |
 
 Each helper README ends with the errors of its own package.
 

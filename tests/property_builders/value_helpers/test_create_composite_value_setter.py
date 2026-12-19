@@ -37,11 +37,13 @@ def test_the_setter_knows_the_type_of_the_composite(area_class) -> None:
     assert create_composite_value_setter(area_class.meta).__annotations__ == {"value": int, "return": None}
 
 
-def test_the_change_of_the_instance_itself_is_reported_to_the_hook_with_the_declared_class(area_class, area, hook_calls) -> None:
+def test_every_changed_node_is_reported_to_the_hook_with_its_declared_class_and_the_inners_come_first(
+    width_class, area_class, area, hook_calls,
+) -> None:
     create_composite_value_setter(area_class.meta)(area, 12)
 
-    assert hook_calls == [(area_class, 12, "set")]
-    assert hook_calls[0][0] is not type(area)
+    assert hook_calls == [(width_class, 4, "set"), (area_class, 12, "set")]
+    assert all(cls is not type(area) for cls, _, _ in hook_calls)
 
 
 def test_a_write_of_the_value_it_already_holds_is_not_reported_to_the_hook(area_class, area, hook_calls) -> None:
@@ -50,27 +52,33 @@ def test_a_write_of_the_value_it_already_holds_is_not_reported_to_the_hook(area_
     assert hook_calls == []
 
 
-def test_the_hook_gets_the_value_that_was_stored_not_the_one_that_was_passed(area_class, area, hook_calls) -> None:
+def test_the_hook_gets_the_value_that_was_stored_not_the_one_that_was_passed(
+    width_class, area_class, area, hook_calls,
+) -> None:
     setter = create_composite_value_setter(area_class.meta)
     setter(area, 12)
+    hook_calls.clear()
 
     setter(area, None)
 
-    assert hook_calls == [(area_class, 12, "set"), (area_class, 6, "set")]
+    assert hook_calls == [(width_class, 2, "set"), (area_class, 6, "set")]
 
 
-def test_a_write_of_the_held_value_still_recalculates_the_inners(area_class, area) -> None:
-    area.width_instance._value = 9
+def test_a_write_of_the_held_value_changes_nothing_and_the_inners_keep_their_split(area_class, area, hook_calls) -> None:
+    area.width_instance._value = 9  # an inner out of step, set behind the back of the composite
 
     create_composite_value_setter(area_class.meta)(area, 6)
 
-    assert (area.value, area.width, area.height) == (6, 2, 3)
+    assert (area.value, area.width, area.height) == (6, 9, 3)
+    assert hook_calls == []
 
 
-def test_the_change_of_an_inner_is_not_reported_to_the_hook(area_class, volume, hook_calls) -> None:
+def test_the_change_of_the_inner_composite_is_reported_to_the_hook_together_with_its_own_inners(
+    width_class, area_class, volume_class, volume, hook_calls,
+) -> None:
     create_composite_value_setter(area_class.meta, ("_area",))(volume, 12)
 
-    assert hook_calls == []
+    assert hook_calls == [(width_class, 4, "set"), (area_class, 12, "set"), (volume_class, 24, "set")]
 
 
 def test_a_locked_instance_refuses_and_nothing_changes(area_class, area, hook_calls) -> None:
@@ -99,7 +107,7 @@ def test_a_composite_that_cannot_decompose_refuses_and_nothing_changes(plain_cla
     with pytest.raises(SimpleRuntimeError) as caught:
         create_composite_value_setter(plain_class.meta)(plain, 12)
 
-    assert caught.value.error_name == "OBJECT_COMPOSITE_NOT_DECOMPOSEABLE_ERROR"
+    assert caught.value.error_name == "OBJECT_COMPOSITE_NOT_DECOMPOSABLE_ERROR"
     assert plain.value == 6
     assert hook_calls == []
 

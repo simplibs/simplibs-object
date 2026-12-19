@@ -172,3 +172,33 @@ def test_a_registry_that_is_none_is_a_valid_argument(monkeypatch, width_class) -
     randomize_value(instance, retries=3, registry=None)
 
     assert instance.value == 77
+
+
+def test_a_randomizer_that_fails_is_not_passed_by_even_when_unregistered_types_are_skipped(width_class) -> None:
+    registry = LocalRegistry()
+
+    def broken(**kwargs):
+        raise RuntimeError("the randomizer is broken")
+
+    registry.add(int, broken)
+
+    with pytest.raises(RandomizeError) as caught:
+        randomize_value(width_class(), retries=3, registry=registry, skip_unregistered=True)
+
+    assert caught.value.error_name == "RANDOMIZE_RESOLVE_EXECUTION_FAILED_ERROR"
+
+
+def test_a_registry_that_counts_as_empty_is_still_the_one_that_is_used(width_class) -> None:
+    class EmptyLooking(LocalRegistry):
+        used = False
+
+        def __len__(self) -> int:
+            return 0
+
+        def randomize(self, *args, **kwargs):
+            type(self).used = True
+            return super().randomize(*args, **kwargs)
+
+    randomize_value(width_class(), retries=3, registry=EmptyLooking())
+
+    assert EmptyLooking.used is True

@@ -25,8 +25,8 @@ def test_raise_random_data_filler_exhausted_contract(subtests: Any, width_class,
             f"All {retries} attempt(s) failed setter validation or generated an identical value.",
         ),
         context=(
-            "Target instance type: 'WidthInstance'",
-            "Target value type hint: 'int'",
+            "Target instance type: 'WidthInstance'.",
+            "Target value type hint: 'int'.",
             "Current instance value: 2",
         ),
         how_to_fix=(

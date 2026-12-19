@@ -72,21 +72,21 @@ def test_the_names_of_a_tree_are_not_unique_when_one_repeats(outer_class) -> Non
     assert outer_class.meta.names_unique is False
 
 
-def test_a_composite_that_decomposes_is_decomposeable(area_class) -> None:
-    assert area_class.meta.is_decomposeable is True
+def test_a_composite_that_decomposes_is_decomposable(area_class) -> None:
+    assert area_class.meta.is_decomposable is True
     assert area_class.meta.decompose(15) == (5, 3)
 
 
-def test_a_composite_whose_inner_composites_decompose_is_decomposeable(volume_class) -> None:
-    assert volume_class.meta.is_decomposeable is True
+def test_a_composite_whose_inner_composites_decompose_is_decomposable(volume_class) -> None:
+    assert volume_class.meta.is_decomposable is True
 
 
-def test_a_composite_without_decompose_is_not_decomposeable(plain_class) -> None:
+def test_a_composite_without_decompose_is_not_decomposable(plain_class) -> None:
     assert plain_class.meta.decompose is UNSET
-    assert plain_class.meta.is_decomposeable is False
+    assert plain_class.meta.is_decomposable is False
 
 
-def test_an_inner_composite_that_cannot_decompose_makes_the_whole_not_decomposeable(plain_class, depth_class) -> None:
+def test_an_inner_composite_that_cannot_decompose_makes_the_whole_not_decomposable(plain_class, depth_class) -> None:
     outer = create_simple_object(
         "Outer",
         inners=(plain_class, depth_class),
@@ -96,12 +96,12 @@ def test_an_inner_composite_that_cannot_decompose_makes_the_whole_not_decomposea
     )
 
     assert outer.meta.decompose is not UNSET
-    assert outer.meta.is_decomposeable is False
+    assert outer.meta.is_decomposable is False
 
 
 def test_an_atom_inner_does_not_need_to_decompose(area_class) -> None:
     assert area_class.meta.inners[0].meta.is_constant is True
-    assert area_class.meta.is_decomposeable is True
+    assert area_class.meta.is_decomposable is True
 
 
 def test_a_class_written_as_a_class_is_processed_in_the_same_way(width_class, height_class) -> None:
@@ -123,7 +123,7 @@ class Made(SimpleObject):
         H=height_class,
     )
 
-    assert (made.meta.default, made.meta.inners_params_name, made.meta.is_decomposeable) == (6, ("width", "height"), False)
+    assert (made.meta.default, made.meta.inners_params_name, made.meta.is_decomposable) == (6, ("width", "height"), False)
 
 
 def test_a_declared_default_is_refused(width_class, height_class) -> None:
@@ -299,3 +299,29 @@ def test_asking_for_one_does_not_make_the_other(width_class, height_class) -> No
     fresh.meta.composite_class_mutable
 
     assert fresh.meta._composite_class_immutable is UNSET
+
+
+class _OtherThreadWins:
+    """A lock that, while it is waited for, lets another thread store the class first."""
+
+    def __init__(self, meta, attribute: str, made) -> None:
+        self.meta, self.attribute, self.made = meta, attribute, made
+
+    def __enter__(self):
+        object.__setattr__(self.meta, self.attribute, self.made)
+
+    def __exit__(self, *exc) -> None:
+        return None
+
+
+@pytest.mark.parametrize("variant", ["mutable", "immutable"])
+def test_a_class_that_another_thread_stored_while_the_lock_was_awaited_is_not_made_again(
+    monkeypatch, width_class, height_class, variant
+) -> None:
+    from simplibs.object import SimpleObjectMetadata as module
+
+    fresh = create_simple_object("Fresh", inners=(width_class, height_class), value_type=int, logic=lambda width, height: width + height)
+    made_elsewhere = object()
+    monkeypatch.setattr(module, "_COMPOSITE_CLASS_LOCK", _OtherThreadWins(fresh.meta, f"_composite_class_{variant}", made_elsewhere))
+
+    assert getattr(fresh.meta, f"composite_class_{variant}") is made_elsewhere

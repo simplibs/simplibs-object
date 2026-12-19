@@ -1,7 +1,9 @@
 from typing import Any, TYPE_CHECKING
 from simplibs.sentinels import UNSET
+from simplibs.base import SimpleBase
 from simplibs.constant import SimpleConstant
 # Inners
+from ._constants import COMPOSITE_RESERVED_NAMES
 from .SimpleObjectMetadata import SimpleObjectMetadata
 from .protocols.methods import LogicSignature, P, R
 from ._methods import calculate_value as _calculate_value
@@ -26,6 +28,13 @@ class SimpleObject(SimpleConstant):
     __metadata_process__ = SimpleObjectMetadata
     __core_class__ = True
     __instantiable__ = False
+
+    # Names a declarative class may not define, and the names closed for writing once it is finished
+    __blueprint_reserved_names__ = (
+        SimpleBase.__blueprint_reserved_names__
+        | (COMPOSITE_RESERVED_NAMES - {"_type", "_default", "_validate", "_inners", "_logic", "_decompose", "__slots__"})
+    )
+    __declarative_names__ = SimpleConstant.__declarative_names__ | {"_inners", "_logic", "_decompose"}
 
     _type: "ValidTypes" = UNSET
     _inners: "InnersTuple" = UNSET
@@ -114,7 +123,7 @@ declaration points and two public classmethods; the work is in `_methods/` and i
 | :-------- | :--- |
 | `_inners` | The inner classes; checked by `process_inners` |
 | `_logic` | Calculates the value from the inners; verified and run once by `process_classmethod` |
-| `_decompose` | The reverse of `_logic`; without it the composite cannot be assigned a value |
+| `_decompose` | The way back from a value to the inners; it may round (the composite then holds what `_logic` gives for the parts); without it the composite cannot be assigned a value |
 | `_validate` | The rule, as in the constant layer |
 
 ## Methods

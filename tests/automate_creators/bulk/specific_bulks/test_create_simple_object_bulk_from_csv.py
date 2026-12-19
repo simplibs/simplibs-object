@@ -168,3 +168,13 @@ def test_a_default_that_does_not_fit_the_type_is_refused_by_the_creator() -> Non
 @pytest.mark.parametrize("bad", [5, None, b"a,b", ["a"]], ids=["number", "none", "bytes", "list"])
 def test_an_input_that_is_not_a_string_is_refused(bad) -> None:
     assert refused(lambda: create_simple_object_bulk_from_csv(bad)) == "OBJECT_BULK_INPUT_NOT_STR_ERROR"
+
+
+def test_the_names_in_the_header_are_read_without_the_spaces_around_them() -> None:
+    classes = create_simple_object_bulk_from_csv("class_name , default\nWidth,2\nHeight,3")
+
+    assert [cls().value for cls in classes] == [2, 3]
+
+
+def test_an_empty_text_has_no_header_and_gives_nothing() -> None:
+    assert create_simple_object_bulk_from_csv("") == []

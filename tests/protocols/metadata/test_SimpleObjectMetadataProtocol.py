@@ -9,7 +9,7 @@ ANNOTATED = {
     "decompose",
     "inners_params_name",
     "inners_map",
-    "is_decomposeable",
+    "is_decomposable",
     "names_unique",
     "_composite_class_mutable",
     "_composite_class_immutable",

@@ -2,13 +2,13 @@ from simplibs.constant.shared_api import ATOM_RESERVED_NAMES
 
 
 COMPOSITE_RESERVED_NAMES = ATOM_RESERVED_NAMES | frozenset({
-    "_recalculate_self",
-    "_recalculate_inners",
+    "_compose",
     "_inners",
     "_logic",
     "_decompose",
     "calculate_value",
     "decompose_value",
+    "set_inners",
 })
 """The reserved names of a composite: those of an atom and the members of the composite class."""
 

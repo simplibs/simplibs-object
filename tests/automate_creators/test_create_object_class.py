@@ -170,7 +170,7 @@ def test_a_lambda_decompose_splits_a_value(width_class, height_class) -> None:
     )
 
     assert result.decompose_value(15) == (5, 3)
-    assert result.meta.is_decomposeable is True
+    assert result.meta.is_decomposable is True
 
 
 def test_a_named_decompose_splits_a_value(width_class, height_class) -> None:
@@ -208,7 +208,7 @@ def test_without_decompose_the_class_cannot_decompose(width_class, height_class)
     result = create_object_class("Area", (width_class, height_class), lambda width, height: width * height)
 
     assert result.meta.decompose is UNSET
-    assert result.meta.is_decomposeable is False
+    assert result.meta.is_decomposable is False
 
 
 # What is refused.
@@ -259,3 +259,16 @@ def test_a_rule_that_rejects_the_calculated_default_is_refused(width_class, heig
     )
 
     assert refused(call) == "OBJECT_DEFAULT_REJECTED_BY_VALIDATE_ERROR"
+
+
+# The module of the class.
+def test_the_class_belongs_to_the_module_that_made_it(width_class, height_class) -> None:
+    result = create_object_class("Area", (width_class, height_class), lambda width, height: width * height)
+
+    assert result.__module__ == __name__
+
+
+def test_the_module_can_be_named(width_class, height_class) -> None:
+    result = create_object_class("Area", (width_class, height_class), lambda width, height: width * height, module="my.package")
+
+    assert result.__module__ == "my.package"

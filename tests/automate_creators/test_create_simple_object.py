@@ -142,3 +142,20 @@ def test_the_options_of_an_instance_are_ignored_when_the_class_is_wanted(width_c
     assert isinstance(result, type)
     assert result().width == 2
 
+
+
+# The module of the class.
+@pytest.mark.parametrize("kind", ["constant", "composite"])
+def test_the_module_can_be_named_for_a_constant_and_for_a_composite(width_class, height_class, kind) -> None:
+    if kind == "constant":
+        result = create_simple_object("Plain", default=1, value_type=int, module="my.package")
+    else:
+        result = create_simple_object(
+            "Area", inners=(width_class, height_class), value_type=int, logic=lambda width, height: width * height, module="my.package"
+        )
+
+    assert result.__module__ == "my.package"
+
+
+def test_without_a_module_the_class_belongs_to_the_caller() -> None:
+    assert create_simple_object("Plain", default=1, value_type=int).__module__ == __name__

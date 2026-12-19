@@ -24,12 +24,12 @@ def validate_instance_is_simple_constant_base(
         expected="An instance inheriting from SimpleConstant or SimpleObject.",
         value=type(instance).__name__,
         problem=(
-            "Provided instance does not derive from SimpleConstant.",
+            "Provided instance does not derive from SimpleConstant. "
             "Random data fill operations require a Simple framework instance."
         ),
         context=(
-            f"Received object: {instance!r}",
-            f"Received type: '{type(instance).__name__}'",
+            f"Received object: {instance!r}. "
+            f"Received type: '{type(instance).__name__}'"
         ),
         how_to_fix=(
             "Pass a valid SimpleConstant or SimpleObject instance to random_data_filler / randomize_value.",

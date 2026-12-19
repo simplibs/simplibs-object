@@ -6,7 +6,7 @@ if TYPE_CHECKING:
     from ..protocols import SimpleMetadataLike
 
 
-def raise_class_not_decomposeable(
+def raise_class_not_decomposable(
     meta: "SimpleMetadataLike",
 ) -> NoReturn:
     """Raise the error for a value assigned to a composite that cannot decompose it.
@@ -20,7 +20,7 @@ def raise_class_not_decomposeable(
     has_decompose = meta.decompose is not None and meta.decompose is not UNSET
     offenders = [
         inner for inner in meta.inners
-        if not inner.meta.is_constant and not inner.meta.is_decomposeable
+        if not inner.meta.is_constant and not inner.meta.is_decomposable
     ]
     offender_names = ", ".join(o.meta.class_name for o in offenders) or "None"
 
@@ -37,7 +37,7 @@ def raise_class_not_decomposeable(
 
     # 3. The card
     raise SimpleRuntimeError(
-        error_name="OBJECT_COMPOSITE_NOT_DECOMPOSEABLE_ERROR",
+        error_name="OBJECT_COMPOSITE_NOT_DECOMPOSABLE_ERROR",
         label="_decompose",
         expected="A composite that supports direct value assignment",
         value=class_name,
@@ -58,7 +58,7 @@ def raise_class_not_decomposeable(
 
 
 _DESIGN_NOTES = """
-# raise_class_not_decomposeable — A Value Cannot Be Assigned to This Composite
+# raise_class_not_decomposable — A Value Cannot Be Assigned to This Composite
 
 ## Purpose
 A composite accepts a value only if it has a `_decompose` method and every inner composite can
@@ -66,6 +66,6 @@ decompose as well. The setter and `decompose_value` call it when that is not so.
 
 ## Exception Card Design
 Raises `SimpleRuntimeError` with `exception=TypeError`, so a plain `except TypeError` catches it as
-well. `error_name` is `OBJECT_COMPOSITE_NOT_DECOMPOSEABLE_ERROR`. The fix says that the composite
+well. `error_name` is `OBJECT_COMPOSITE_NOT_DECOMPOSABLE_ERROR`. The fix says that the composite
 can still be changed through its constant inners, which update it from the bottom up.
 """

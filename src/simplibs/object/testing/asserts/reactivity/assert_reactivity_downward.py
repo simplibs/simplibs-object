@@ -49,20 +49,20 @@ def assert_reactivity_downward(
         return
 
     # 2. Target composite must explicitly support decomposition
-    is_decomposeable = getattr(meta, "is_decomposeable", False)
+    is_decomposable = getattr(meta, "is_decomposable", False)
     with maybe_subtest(
         subtests,
         name=f"{intro}{subintro}supports_decompose",
         verbose=verbose,
     ):
-        if not is_decomposeable:
+        if not is_decomposable:
             pytest.fail(
                 f"Composite '{meta.class_name}' does not define a decomposition method; "
                 f"downward reactivity cannot be verified."
             )
 
     # 2.1 Guard clause: Halt execution if composite does not support decomposition
-    if not is_decomposeable:
+    if not is_decomposable:
         return
 
     # 3. Apply composite value change to root via shared assertion
@@ -132,7 +132,7 @@ component state values and propagates them down to each nested inner object.
 1. **Composite Type & Guard Gate:** Verifies that the target instance is a composite node (`not meta.is_constant`).
    Aborts early via a guard clause if the target is an atomic constant.
 2. **Decomposition Contract & Guard Gate:** Confirms the composite class defines decomposition capabilities
-   (`meta.is_decomposeable`). Halts execution if decomposition is unsupported.
+   (`meta.is_decomposable`). Halts execution if decomposition is unsupported.
 3. **Root Mutation Intercept:** Mutates the root composite value using `assert_value_change`, which handles pre-validation
    and in-place assignment.
 4. **Decomposition Calculation & Guard Gate:** Calls `instance.decompose_value(new_value)` to derive the expected

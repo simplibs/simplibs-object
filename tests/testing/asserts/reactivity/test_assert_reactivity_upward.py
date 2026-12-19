@@ -109,14 +109,14 @@ def test_a_change_that_leaves_the_root_unchanged_fails_the_last_step(recorder, a
     assert "Composite root value on 'Area' remained unchanged (6)" in recorder.failed[NAME + "composite_changed"]
 
 
-def test_a_composite_that_does_not_recalculate_fails_the_last_step(recorder, area, monkeypatch) -> None:
-    monkeypatch.setattr(type(area), "_recalculate_self", lambda self: None)
+def test_a_composite_whose_logic_ignores_the_inner_fails_the_last_step(recorder, deaf_area_class) -> None:
+    deaf = deaf_area_class()
 
-    assert_reactivity_upward(recorder, area, new_value=InnerValue("width", 10))
+    assert_reactivity_upward(recorder, deaf, new_value=InnerValue("height", 10))
 
     assert NAME + "composite_changed" in recorder.failed
     assert "upward reactivity is broken" in recorder.failed[NAME + "composite_changed"]
-    assert area.value == 6
+    assert deaf.value == 6
 
 
 def test_without_verbose_a_failed_step_raises_at_once(recorder, area) -> None:

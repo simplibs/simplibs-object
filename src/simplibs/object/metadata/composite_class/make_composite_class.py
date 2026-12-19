@@ -5,9 +5,10 @@ from ...property_builders import create_composite_value_property
 # Inners
 from ._tools import (
     create_composite_init,
-    create_recalculate_self,
-    create_recalculate_inners,
+    create_compose, create_copy_values,
+    create_plan_down,
     create_properties_for_inners,
+    create_set_inners,
 )
 # Annotations
 if TYPE_CHECKING:
@@ -65,10 +66,12 @@ def make_composite_class(
     # 5. The properties of the inners
     class_dict |= create_properties_for_inners(meta, mutable=mutable)
 
-    # 6. Only a mutable composite can recalculate
+    # 6. Both variants calculate their value from the inners; only a mutable one is written
+    class_dict["_compose"] = create_compose(meta, base_class_name)
+    class_dict["_copy_values"] = create_copy_values(meta, base_class_name)
     if mutable:
-        class_dict["_recalculate_self"] = create_recalculate_self(meta, base_class_name)
-        class_dict["_recalculate_inners"] = create_recalculate_inners(meta, base_class_name)
+        class_dict["_plan_down"] = create_plan_down(meta, base_class_name)
+        class_dict["set_inners"] = create_set_inners(meta, base_class_name)
 
     # 7. Create the class
     composite_class = type(base_class_name, class_parents, class_dict)
@@ -93,5 +96,6 @@ value property and one instance property for each inner.
 | `__slots__` | One private slot per inner |
 | `__init__`, `value` | From `create_composite_init` and `create_composite_value_property` |
 | inner properties | From `create_properties_for_inners` |
-| `_recalculate_self`, `_recalculate_inners` | Mutable variant only |
+| `_compose`, `_copy_values` | Both variants |
+| `_plan_down`, `set_inners` | Mutable variant only |
 """

@@ -36,6 +36,30 @@ def area_class(width_class, height_class):
 
 
 @pytest.fixture
+def deaf_area_class(width_class, height_class):
+    """A broken composite: its logic ignores `height`, so a change of `height` never reaches the value."""
+    return create_simple_object(
+        "DeafArea",
+        inners=(width_class, height_class),
+        value_type=int,
+        logic=lambda width, height: width * 3,
+        decompose=lambda value: (value // 3, 3),
+    )
+
+
+@pytest.fixture
+def lossy_area_class(width_class, height_class):
+    """A broken composite: `_decompose` is not the reverse of the logic, so a written value never comes back."""
+    return create_simple_object(
+        "LossyArea",
+        inners=(width_class, height_class),
+        value_type=int,
+        logic=lambda width, height: width * height,
+        decompose=lambda value: (1, 1),
+    )
+
+
+@pytest.fixture
 def area(area_class):
     """An instance of the composite class `Area`."""
     return area_class()

@@ -27,6 +27,7 @@ def create_simple_object(
     mixins: tuple["SimpleMixinLike", ...] = (),
     as_atom: bool = False,
     mutable: bool = True,
+    module: str | None = None,
 ) -> Any:
     """Universal facade for dynamically creating SimpleConstant or SimpleObject blueprints/instances.
 
@@ -65,6 +66,7 @@ def create_simple_object(
             default=default,
             value_type=value_type,
             validate=validate,
+            module=module,
         )
 
     # 2. Route to SimpleObject creation for composite nodes
@@ -80,6 +82,7 @@ def create_simple_object(
             value_type=value_type,
             validate=validate,
             decompose=decompose,
+            module=module,
         )
 
     # 3. Return class blueprint or instantiated object

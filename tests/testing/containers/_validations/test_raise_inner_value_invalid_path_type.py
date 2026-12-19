@@ -30,7 +30,7 @@ def test_raise_inner_value_invalid_path_type_contract(subtests: Any, path, part,
             f"Encountered invalid path segment: {part!r} of type '{type_name}'.",
         ),
         context=(
-            f"Full path argument provided: {path!r}",
+            f"Full path argument provided: {path!r}.",
             f"Invalid segment item: {part!r}",
         ),
         how_to_fix=(

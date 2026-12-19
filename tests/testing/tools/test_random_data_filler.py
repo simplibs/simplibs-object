@@ -42,9 +42,10 @@ def test_it_returns_the_same_instance(width_class) -> None:
 def test_it_fills_a_composite_from_the_top_and_then_every_inner(area) -> None:
     random_data_filler(area, registry=counting_registry(10))
 
-    # 10 is taken by the composite, then its inners are filled with 11 (width) and 12 (height).
-    assert (area.width, area.height) == (11, 12)
-    assert area.value == 11 * 12
+    # The value of the composite is a best effort (10 cannot be split into 2 and 3 without a rest), the inners
+    # are always filled; whatever the order of the numbers, the tree ends consistent and changed.
+    assert (area.width, area.height) != (2, 3)
+    assert area.value == area.width * area.height
 
 
 def test_it_fills_a_tree_of_two_levels(volume) -> None:
@@ -115,7 +116,7 @@ def test_a_locked_instance_is_left_alone_by_default(width_class) -> None:
 def test_an_immutable_instance_is_attempted_when_it_is_not_skipped(width_class) -> None:
     error = refused(lambda: random_data_filler(width_class(mutable=False), registry=counting_registry(), skip_immutable=False))
 
-    assert error == "OBJECT_RANDOMIZE_RANDOM_DATA_FILLER_EXHAUSTED_ERROR"
+    assert error == "OBJECT_RANDOMIZE_INSTANCE_NOT_WRITABLE_ERROR"
 
 
 def test_a_locked_inner_is_skipped_while_the_rest_is_filled(area) -> None:
@@ -124,7 +125,8 @@ def test_a_locked_inner_is_skipped_while_the_rest_is_filled(area) -> None:
     random_data_filler(area, registry=counting_registry(10))
 
     assert area.height == 3
-    assert area.width == 11
+    assert area.width != 2
+    assert area.value == area.width * 3
 
 
 # A type that has no randomizer.
@@ -185,3 +187,14 @@ def test_without_the_check_the_arguments_are_not_looked_at(area) -> None:
     random_data_filler(area, registry=counting_registry(10), retries=5, validate=False)
 
     assert area.value == area.width * area.height
+
+
+def test_a_composite_whose_top_down_fill_fails_for_another_reason_than_exhaustion_is_not_hidden(area, monkeypatch) -> None:
+    filler_module = sys.modules["simplibs.object.testing.tools.random_data_filler"]
+
+    def failing(*args, **kwargs):
+        raise SimpleRuntimeError(error_name="SOMETHING_ELSE_ERROR", label="x", value=1, problem="Another failure.")
+
+    monkeypatch.setattr(filler_module, "randomize_value", failing)
+
+    assert refused(lambda: random_data_filler(area, registry=counting_registry())) == "SOMETHING_ELSE_ERROR"

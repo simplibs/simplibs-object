@@ -196,6 +196,8 @@ inner with what `decompose_value` returns for it.
 * The instance is an atom or a constant: there are no inners (`is_composite`; the assert stops).
 * The composite has no `_decompose` (`supports_decompose`; the assert stops).
 * The value equals the current one or is refused.
+* The composite does not hold the value that was written: its `_decompose` rounds, or is not the reverse of `_logic`
+  (`assert_value_change::value_changed`, with the value that was read back, e.g. `expected 24, got 1`).
 * An inner does not hold what `decompose_value` returns (`compare_inners`).
 
 **Example usage:**

@@ -20,6 +20,9 @@ def calculate_value(
 
     Returns:
         The result of `_logic`; an omitted or `None` inner takes its default.
+
+    Raises:
+        SimpleBaseError: The result does not pass the rule of the composite (`_validate`).
     """
 
     # 1. Check the arguments and complete them with defaults
@@ -28,7 +31,10 @@ def calculate_value(
     # 2. Run `_logic` with the checked values
     outcome = cls.meta.logic(**params_dict)
 
-    # 3. The result
+    # 3. The result has to pass the rule, as the value of an instance would
+    cls.validate(outcome)
+
+    # 4. The result
     return outcome
 
 
@@ -41,4 +47,8 @@ would hold for given inner values, without creating an instance.
 
 ## Defaults
 An inner that is omitted or given as `None` takes the default of its class, so a partial call works.
+
+## The Rule
+The result is checked by `_validate` of the composite, so the method never returns a value that an instance of
+the class could not hold.
 """

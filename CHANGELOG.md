@@ -7,6 +7,55 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [1.0.0] - 2026-12-18
+
+> The first stable release of the **composite layer**. It is released together with `simplibs-base` 1.0.0,
+> `simplibs-constant` 1.0.0 and `simplibs-mixins` 1.0.0, and it needs the first two. The write of a composite
+> is now **one step** that is planned and checked as a whole, so a tree can no longer be left half written.
+
+### 💥 Breaking changes
+
+* **`is_decomposeable` → `is_decomposable`**, and `raise_class_not_decomposeable` → `raise_class_not_decomposable`: the word is spelled in the usual way everywhere (the metadata, the tools, the docs). Code that read `meta.is_decomposeable` has to change the name
+* **`_recalculate_self` and `_recalculate_inners` are gone.** A composite is written by the planned write of the constant layer, through `_compose` (its value from the inners as a write will leave them) and `_plan_down` (a value pushed down into the inners). `_compose` and `set_inners` are reserved names of a composite instead of the two old ones
+* **The value-change hook is called for every node that changed** (the deepest first), with the declared class and the stored value, and not only for the node that was written. A write of the value that a node already holds changes nothing and reports nothing
+* **A composite holds what its inners say.** A value that `_decompose` cannot split exactly is allowed: the composite keeps the value that `_logic` calculates from the parts, so `area.value = 31` can read back `30` (no error, see "A note on rounding" in the docs). `assert_reactivity_downward` reports a value that does not come back
+* **The rule `_validate` of a composite** is applied to the calculated value of a write only when the class declares one; a class without a rule is checked for the type only
+* **`calculate_value` applies the rule `_validate`** to its result, as the value of an instance would
+
+### ✨ Added
+
+* **`set_inners(**values)`** on mutable instances: writes several direct inners at once, so a rule that binds them together sees only the final state. It returns whether anything changed and refuses a name that is not a direct inner with `OBJECT_UNKNOWN_INNER_NAME_ERROR`
+* **Copying**: `copy.copy` and `copy.deepcopy` give an independent tree with the values and the locks of the original, for both variants and the atom mode
+* **`module=`** of `create_simple_object` and `create_object_class`: the `__module__` of the new class; by default the module of the caller
+* **`SimpleObjectMembersProtocol`**: the part of the composite class that its instance shares, used by `SimpleObjectProtocol` and `CompositeInstanceProtocol`
+* **`OBJECT_UNKNOWN_INNER_NAME_ERROR`** and **`OBJECT_RANDOMIZE_INSTANCE_NOT_WRITABLE_ERROR`** (`random_data_filler` with `skip_immutable=False` on an immutable or locked instance)
+* **Thread safety**: the composite classes are made on first use under a lock, so two threads never make two classes for one blueprint
+* **Reserved names** of a declarative class are checked when the class is written (`__blueprint_reserved_names__`, `__declarative_names__`); `init_mixins` and the names of `simplibs-base` are reserved for a composite as well, as they are for a constant
+
+### 🔄 Changed
+
+* **`CompositeInstanceProtocol` and `SimpleObjectInstanceProtocol`** are for static typing only; `isinstance` with them raises `TypeError`
+* **`random_data_filler`**: the random value of a decomposable composite is a **best effort**. When it cannot be split into the inners (a locked inner, a lossy `_decompose`) the filler goes on with the inners instead of failing; a constant that cannot get a value is still an error. Immutable and locked instances raise the card above when `skip_immutable=False`
+* **`randomize_value`**: `skip_unregistered` skips only a type without a randomizer; a randomizer that itself fails is raised. A registry that is empty (and so counts as false) is used, not replaced by the global one
+* **Bulk creation**: a text whose first line is only `class_name` is read as a CSV with one column. The names in a CSV header are read without the spaces around them
+* **Error cards**: the items of the context end with a full stop, as in the other libraries
+* **`_plan_down` does not normalize the value again**: the rule of an inner runs once for a write, the rule of a composite twice (once before `_decompose` runs, once for the result) and not three times as before; `set_inners` no longer checks its values a second time
+* **Dependencies**: `simplibs-constant>=1.0.0,<2`, `simplibs-base>=1.0.0,<2`, `simplibs-exception>=1.3.0`; the `testing` and `dev` extras need `simplibs-randomize>=1.0.0`
+* **Development status**: Production/Stable
+
+### 🐛 Fixed
+
+* **The dry run of the rule** on the calculated default is made in the `return_bool` mode, as the rule is called everywhere else
+* **Tests that "break" a composite** no longer patch generated classes (they are write-once); they use composites that are really wrong, made through the public API
+
+### 📋 Improved
+
+* **Documentation**: the examples use a composite whose `_decompose` is exact (hours and minutes); new notes on rounding and on the contract (the library checks values, the functions `_logic` and `_decompose` are trusted)
+* **Tests**: 1364 tests with 100 % line and branch coverage; new tests for the planned write, copying, `set_inners`, `module=`, the lock, the reserved names and the test tools
+* **Design notes** of every file match the code; **documentation** describes the write as one step, the hook, `set_inners`, copying, the protocols and the bulk detection of CSV, and its examples were run
+
+---
+
 ## [0.2.0] - 2026-12-16
 
 > `simplibs-object` is now the **composite layer** of the simplibs constants. The single constant, the metaclass
@@ -289,3 +338,4 @@ Upgraded `simplibs-exception` to `1.0.2` to resolve type checker warnings (`PyTy
 * 📋 **Improved** — enhancements to existing features
 * ⚠️ **Deprecated** — deprecated functionality
 * 🗑️ **Removed** — removed functionality
+* 💥 **Breaking changes** — changes that need a change in the code that uses the library

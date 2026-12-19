@@ -11,12 +11,12 @@ def raise_inner_value_invalid_path_type(path: Any, invalid_part: Any) -> NoRetur
         expected="A string or sequence of string attribute identifiers.",
         value=type(invalid_part).__name__,
         problem=(
-            "One or more segments in the provided path are not string identifiers.",
+            "One or more segments in the provided path are not string identifiers. "
             f"Encountered invalid path segment: {invalid_part!r} of type '{type(invalid_part).__name__}'."
         ),
         context=(
-            f"Full path argument provided: {path!r}",
-            f"Invalid segment item: {invalid_part!r}",
+            f"Full path argument provided: {path!r}. "
+            f"Invalid segment item: {invalid_part!r}"
         ),
         how_to_fix=(
             "Ensure all path segments are valid string property names.",

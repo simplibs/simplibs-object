@@ -17,11 +17,11 @@ def value_change_calls(monkeypatch) -> list[tuple]:
     return calls
 
 
-def make_fake(width_class, *, decompose, inner_values=(4,), is_constant=False, is_decomposeable=True):
+def make_fake(width_class, *, decompose, inner_values=(4,), is_constant=False, is_decomposable=True):
     """An instance that has what the check reads: the metadata, `decompose_value` and the values of the inners."""
     meta = SimpleNamespace(
         is_constant=is_constant,
-        is_decomposeable=is_decomposeable,
+        is_decomposable=is_decomposable,
         class_name="Fake",
         inners=(width_class,),
     )
@@ -142,13 +142,15 @@ def test_an_inner_that_does_not_hold_the_decomposed_value_fails_the_comparison(r
     }
 
 
-def test_a_real_composite_that_does_not_push_down_fails_the_comparison(recorder, area, monkeypatch) -> None:
-    monkeypatch.setattr(type(area), "_recalculate_inners", lambda self: None)
+def test_a_real_composite_whose_decompose_is_not_the_reverse_of_its_logic_is_reported(recorder, lossy_area_class) -> None:
+    # The composite holds what its inners say (1 * 1), so the value that was written does not come back
+    lossy = lossy_area_class()
 
-    assert_reactivity_downward(recorder, area, new_value=24)
+    assert_reactivity_downward(recorder, lossy, new_value=24)
 
-    assert list(recorder.failed) == [NAME + "compare_inners"]
-    assert "state mismatch for inner property 'width'" in recorder.failed[NAME + "compare_inners"]
+    assert "assert_value_change::value_changed" in recorder.failed
+    assert "expected 24, got 1" in recorder.failed["assert_value_change::value_changed"]
+    assert lossy.value == 1
 
 
 def test_without_verbose_a_failed_step_raises_at_once(recorder, width_class) -> None:

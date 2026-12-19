@@ -5,7 +5,7 @@ import pytest
 from simplibs.base.exceptions import SimpleRuntimeError
 from simplibs.exception.testing import assert_exception_function
 from simplibs.object import create_simple_object
-from simplibs.object._validations import raise_class_not_decomposeable
+from simplibs.object._validations import raise_class_not_decomposable
 
 WIDTH = create_simple_object("Width", default=2, value_type=int)
 HEIGHT = create_simple_object("Height", default=3, value_type=int)
@@ -33,13 +33,13 @@ CASES = [
 
 
 @pytest.mark.parametrize(("composite", "name", "reason", "offenders"), CASES)
-def test_raise_class_not_decomposeable_contract(subtests: Any, composite, name, reason, offenders) -> None:
+def test_raise_class_not_decomposable_contract(subtests: Any, composite, name, reason, offenders) -> None:
     exc = assert_exception_function(
         subtests,
-        raise_class_not_decomposeable,
+        raise_class_not_decomposable,
         invalid_params=(composite.meta,),
         exception_type=SimpleRuntimeError,
-        error_name="OBJECT_COMPOSITE_NOT_DECOMPOSEABLE_ERROR",
+        error_name="OBJECT_COMPOSITE_NOT_DECOMPOSABLE_ERROR",
         label="_decompose",
         value=name,
         expected="A composite that supports direct value assignment",

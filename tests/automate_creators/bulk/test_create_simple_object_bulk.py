@@ -1,6 +1,6 @@
 import pytest
 
-from simplibs.base.exceptions import SimpleRuntimeError
+from simplibs.base.exceptions import SimpleDefinitionError, SimpleRuntimeError
 from simplibs.object.automate_creators.bulk import BulkCase, create_simple_object_bulk
 
 
@@ -79,8 +79,19 @@ def test_a_text_whose_first_line_has_class_name_and_a_separator_is_csv(separator
     assert result[0]().value == 2
 
 
-def test_a_first_line_with_class_name_but_no_separator_is_yaml() -> None:
-    assert refused(lambda: create_simple_object_bulk("class_name\nWidth")) == "OBJECT_BULK_DATA_NOT_LIST_ERROR"
+@pytest.mark.parametrize("header", ["class_name", '"class_name"', "  class_name  "], ids=["bare", "quoted", "padded"])
+def test_a_first_line_that_is_only_class_name_is_csv_with_one_column(header) -> None:
+    # One column and no default: the constant creator refuses Width, so it was read as a table
+    with pytest.raises(SimpleDefinitionError) as caught:
+        create_simple_object_bulk(f"{header}\nWidth")
+
+    assert caught.value.error_name == "CONSTANT_CREATOR_DEFAULT_MISSING_ERROR"
+
+
+def test_a_first_line_with_class_name_among_other_words_but_no_separator_is_yaml(tmp_path) -> None:
+    pytest.importorskip("yaml")
+
+    assert refused(lambda: create_simple_object_bulk("class_name: Width\n")) == "OBJECT_BULK_DATA_NOT_LIST_ERROR"
 
 
 def test_a_first_line_with_a_separator_but_no_class_name_is_yaml() -> None:

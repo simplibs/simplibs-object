@@ -23,12 +23,10 @@ def validate_retries_is_int(
         expected="An integer instance representing attempt count.",
         value=type(retries).__name__,
         problem=(
-            "Retries parameter must be an integer.",
+            "Retries parameter must be an integer. "
             f"Received type '{type(retries).__name__}' instead of 'int'."
         ),
-        context=(
-            f"Received argument: {retries!r}",
-        ),
+        context=f"Received argument: {retries!r}",
         how_to_fix=(
             "Pass an integer value for retries, e.g. retries=5.",
             "Do not pass floats, strings, or boolean flags as retries."

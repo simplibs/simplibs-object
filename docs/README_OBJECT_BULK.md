@@ -35,7 +35,7 @@ The router looks at the source and takes the first rule that fits:
 | a list or tuple whose first item is a list or tuple | the rows of a table |
 | an empty list or tuple | nothing: the result is `[]` |
 | a text that starts with `[` | JSON |
-| a text whose first line has `class_name` and a `,` or `;` | CSV |
+| a text whose first line is `class_name` alone, or has `class_name` and a `,` or `;` | CSV |
 | any other text | YAML |
 
 The **first item** decides, and the runner then checks every item, so a list that mixes kinds is refused
@@ -129,9 +129,11 @@ create_simple_object_bulk([5])                                                  
         # 2.1 JSON starts with a bracket
         if cleaned.startswith("["):
             return create_simple_object_bulk_from_json(cleaned)
-        # 2.2 CSV has `class_name` and a separator in its first line
+        # 2.2 CSV has `class_name` and a separator in its first line, or only `class_name` (a table of one column)
         first_line = cleaned.splitlines()[0] if cleaned else ""
-        if "class_name" in first_line and ("," in first_line or ";" in first_line):
+        if first_line.strip().strip('"') == "class_name" or (
+            "class_name" in first_line and ("," in first_line or ";" in first_line)
+        ):
             return create_simple_object_bulk_from_csv(cleaned)
         # 2.3 The rest is read as YAML
         return create_simple_object_bulk_from_yaml(cleaned)
@@ -244,7 +246,7 @@ create_simple_object_bulk_from_dicts({"class_name": "Depth", "default": 5})   # 
 ### The columns of a CSV
 
 The header names the arguments of `BulkCase`, and the delimiter is `;` when the header has `;` and no `,`.
-Only `class_name` is required in the header; a column that is missing is the same as an empty cell.
+Only `class_name` is required in the header; a column that is missing is the same as an empty cell. The spaces around the names in the header are ignored (`class_name, default`). A header that is only `class_name` is a table of one column, so a constant on its own row has no `default` and is refused.
 
 | Column | Cell | Empty cell or no column |
 |--------|------|-------------------------|

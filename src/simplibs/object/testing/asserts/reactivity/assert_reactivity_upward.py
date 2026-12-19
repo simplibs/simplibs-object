@@ -104,7 +104,7 @@ _DESIGN_NOTES = """
 
 ## Purpose
 Verifies bottom-up upward reactivity within composite object hierarchies. It guarantees that when 
-a leaf or nested child node's state mutates, the runtime owner notifications (`_recalculate_self`) 
+a leaf or nested child node's state mutates, the runtime owner notifications (`_compose`) 
 recompute the parent composite state, propagating updated values up to the root instance.
 
 ## Execution Pipeline Steps

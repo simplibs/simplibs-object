@@ -24,8 +24,10 @@ and an instance of one). They are aliases of the longer names in the tables, not
 
 ## A note on what is checked at run time
 
-The protocols are for static typing. A few of them can also be given to `isinstance` (they are
-`runtime_checkable`), and the result tells whether the **shape** is there, not whether the object came
+The protocols are for static typing. The protocols of **classes** and of the **metadata**, and
+`InstanceBaseProtocol`, can also be given to `isinstance` (they are `runtime_checkable`); the protocols
+of the **atom and composite instances** (`AtomInstanceProtocol`, `CompositeInstanceProtocol`,
+`SimpleObjectInstanceProtocol`) are not, and `isinstance` with them raises `TypeError`. The result of a run-time check tells whether the **shape** is there, not whether the object came
 from this library. Use the classes of the library (`SimpleObject`, `SimpleConstant`) for such a question
 and the protocols for annotations.
 
@@ -38,7 +40,7 @@ and the protocols for annotations.
 * [Metadata](#metadata)
 * [Instances](#instances)
 * [Methods](#methods)
-* [Quick reference — all 22](#quick-reference--all-22)
+* [Quick reference — all 23](#quick-reference--all-23)
 * [Errors of this package](#errors-of-this-package)
 
 [⬅️ Back to main README](../README.md#-protocols--types-for-your-signatures)
@@ -73,6 +75,7 @@ Area.meta.inners              # -> (Width, Height)   an InnersTuple
 | Name | Shape |
 |------|-------|
 | `SimpleObjectProtocol` | A composite class: `_inners`, `_logic`, `_decompose`, `calculate_value`, `decompose_value`, and everything of a constant class. |
+| `SimpleObjectMembersProtocol` | The members of a composite class that its **instance** has too, without the call of the class; the part that `SimpleObjectProtocol` and `CompositeInstanceProtocol` share. |
 | `SimpleClassLike` | The same, under the name of the layer. |
 | `SimpleClassType` | A constant class: `_type`, `_default`, `_validate`, `validate`, `normalize`, `meta`. Alias of `SimpleConstantProtocol`. |
 
@@ -92,7 +95,7 @@ isinstance(Width, SimpleClassType)    # -> True
 
 | Name | Shape |
 |------|-------|
-| `SimpleObjectMetadataProtocol` | The metadata of a composite class: what a constant has, plus `inners`, `inners_map`, `inners_params_name`, `logic`, `decompose`, `is_decomposeable`, `names_unique` and the composite base classes. |
+| `SimpleObjectMetadataProtocol` | The metadata of a composite class: what a constant has, plus `inners`, `inners_map`, `inners_params_name`, `logic`, `decompose`, `is_decomposable`, `names_unique` and the composite base classes. |
 | `SimpleMetadataLike` | The same, under the name of the layer. |
 
 ```python
@@ -113,7 +116,7 @@ The attributes are described in [`meta`](README_OBJECT_SIMPLEOBJECT.md#meta).
 |------|-------|
 | `InstanceBaseProtocol` | What every instance has: `meta`, `init_mixins` and its class. |
 | `AtomInstanceProtocol` | An instance that holds one value (an atom). |
-| `CompositeInstanceProtocol` | An atom that also recalculates itself and its inners: `_recalculate_self`, `_recalculate_inners`, and the inner attributes. |
+| `CompositeInstanceProtocol` | An atom that also knows its inners: `_compose` (the value from the inners as a write will leave them), `set_inners` (mutable instances only) and the inner attributes. For static typing only. |
 | `SimpleInstanceBaseProtocol` | The markers of a generated instance class: `__is_constant__`, `__is_mutable__`, `__mixins__`. |
 | `SimpleObjectInstanceProtocol` | An instance made by calling a composite class: a composite with the base markers. |
 | `SimpleInstanceLike` | The same, under the name of the layer. |
@@ -148,12 +151,12 @@ isinstance(Area(), InstanceBaseProtocol)   # -> True
 
 ---
 
-### Quick reference — all 22
+### Quick reference — all 23
 
 | Group | Count | Names |
 |-------|-------|-------|
 | Aliases | 6 | `InnersMap`, `InnersTuple`, `NamesSet`, `NamesTuple`, `PathTuple`, `ValidTypes` |
-| Classes | 3 | `SimpleObjectProtocol`, `SimpleClassLike`, `SimpleClassType` |
+| Classes | 4 | `SimpleObjectProtocol`, `SimpleObjectMembersProtocol`, `SimpleClassLike`, `SimpleClassType` |
 | Metadata | 2 | `SimpleObjectMetadataProtocol`, `SimpleMetadataLike` |
 | Instances | 7 | `InstanceBaseProtocol`, `AtomInstanceProtocol`, `CompositeInstanceProtocol`, `SimpleInstanceBaseProtocol`, `SimpleObjectInstanceProtocol`, `SimpleInstanceLike`, `SimpleInstanceType` |
 | Methods | 4 | `ClassMethodProtocol`, `LogicSignature`, `P`, `R` |

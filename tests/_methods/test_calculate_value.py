@@ -69,3 +69,16 @@ def test_a_wrong_call_is_refused_with_its_card(area_class, args, kwargs, error_n
         calculate_value(area_class, *args, **kwargs)
 
     assert caught.value.error_name == error_name
+
+
+def test_a_result_that_the_rule_of_the_composite_refuses_is_refused(width_class, height_class) -> None:
+    limited = create_simple_object(
+        "Limited", inners=(width_class, height_class), value_type=int,
+        logic=lambda width, height: width * height, validate=lambda value: value < 100,
+    )
+
+    assert calculate_value(limited, 5, 5) == 25
+    with pytest.raises(SimpleRuntimeError) as caught:
+        calculate_value(limited, 50, 5)
+
+    assert caught.value.error_name == "CONSTANT_VALIDATE_REJECTED_VALUE_ERROR"

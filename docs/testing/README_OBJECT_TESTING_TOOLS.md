@@ -29,9 +29,11 @@ Area = create_simple_object(
 ## A note on what the filler touches
 
 `random_data_filler` goes through the tree. A **constant** gets a random value. A **composite that can
-decompose** gets one too, which the setter splits into the inners; then every inner is filled in turn, so
-the value of the composite ends as `_logic` of the inners and the whole tree is consistent. A composite
-without `_decompose` is not assigned directly, only its inners are filled.
+decompose** is offered a random value too, as a **best effort**: such a value often cannot be split into
+the inners (a locked inner, a `_decompose` that loses a remainder), and the write refuses it, so after
+`retries` attempts the filler goes on without it. Then every inner is filled in turn, so the value of the
+composite ends as `_logic` of the inners and the whole tree is consistent. A composite without
+`_decompose` is not assigned directly, only its inners are filled. A constant that cannot get a value is an error.
 
 ## A note on what a new value has to be
 
@@ -78,7 +80,9 @@ Fills an instance and everything below it with random valid values.
 * `SimpleRuntimeError` (`OBJECT_RANDOMIZE_REGISTRY_IS_RANDOMIZE_REGISTRY_BASE_ERROR`): `registry` is not a registry of `simplibs-randomize`.
 * `SimpleRuntimeError` (`OBJECT_RANDOMIZE_SKIP_UNREGISTERED_IS_BOOL_ERROR`, `OBJECT_RANDOMIZE_SKIP_IMMUTABLE_IS_BOOL_ERROR`): a switch is not a `bool`.
 * `SimpleRuntimeError` (`OBJECT_RANDOMIZE_RANDOM_DATA_FILLER_EXHAUSTED_ERROR`, also a `RuntimeError`): no valid, distinct value in `retries` attempts.
-* `RandomizeError` (`RANDOMIZER_NOT_FOUND`): the type of a node has no randomizer and `skip_unregistered` is `False`.
+* `SimpleRuntimeError` (`OBJECT_RANDOMIZE_INSTANCE_NOT_WRITABLE_ERROR`, also a `ValueError`): `skip_immutable` is `False` and an instance is immutable or locked.
+* `RandomizeError` (`RANDOMIZE_RESOLVE_NOT_FOUND_ERROR`): the type of a node has no randomizer and `skip_unregistered` is `False`.
+* `RandomizeError` (`RANDOMIZE_RESOLVE_EXECUTION_FAILED_ERROR`): a randomizer itself fails; `skip_unregistered` does not hide that.
 
 **Example usage:**
 ```python
@@ -103,14 +107,15 @@ random_data_filler(area, retries=0)               # -> raises: retries must be p
     # ------------------------------------------------------------
     # 3. Leaf Constant & Decomposable Composite Direct Randomization
     # ------------------------------------------------------------
-    if instance.meta.is_constant or instance.meta.is_decomposeable:
-        randomize_value(
-            instance,
-            retries=retries,
-            registry=registry,
-            skip_unregistered=skip_unregistered,
-            validate=False,
-        )
+    if instance.meta.is_constant:
+        randomize_value(instance, retries=retries, registry=registry, skip_unregistered=skip_unregistered, validate=False)
+    elif instance.meta.is_decomposable:
+        # 3.1 Best effort: the inners are filled in step 4 anyway
+        try:
+            randomize_value(instance, retries=retries, registry=registry, skip_unregistered=skip_unregistered, validate=False)
+        except SimpleRuntimeError as error:
+            if error.error_name != "OBJECT_RANDOMIZE_RANDOM_DATA_FILLER_EXHAUSTED_ERROR":
+                raise
 
     # ------------------------------------------------------------
     # 4. Recursive Composite Children Traversal
@@ -141,7 +146,7 @@ Gives **one** instance a new random value; it does not look at the inners.
 * The same `instance`, changed in place.
 
 **Raises:**
-* The errors of the arguments and `RANDOMIZER_NOT_FOUND`, as for `random_data_filler`.
+* The errors of the arguments and `RANDOMIZE_RESOLVE_NOT_FOUND_ERROR`, as for `random_data_filler`.
 * `SimpleRuntimeError` (`OBJECT_RANDOMIZE_RANDOM_DATA_FILLER_EXHAUSTED_ERROR`): no valid, distinct value in `retries` attempts.
 
 **Example usage:**
@@ -160,8 +165,9 @@ randomize_value(width, retries=0, registry=None)              # -> raises: retri
         try:
             value_type = instance.meta.value_type
             new_value = value_randomizer(value_type)
-        except RandomizeError:
-            if skip_unregistered:
+        except RandomizeError as error:
+            # Only a missing randomizer is skipped; a failing one is a bug worth seeing
+            if skip_unregistered and error.error_name == "RANDOMIZE_RESOLVE_NOT_FOUND_ERROR":
                 return instance
             raise
 
@@ -189,6 +195,7 @@ randomize_value(width, retries=0, registry=None)              # -> raises: retri
 | Error name | Class | Wraps | Raised when |
 |------------|-------|-------|-------------|
 | `OBJECT_RANDOMIZE_INSTANCE_IS_SIMPLE_CONSTANT_BASE_ERROR` | `SimpleRuntimeError` | `TypeError` | `random_data_filler` gets something that is not a simple instance. |
+| `OBJECT_RANDOMIZE_INSTANCE_NOT_WRITABLE_ERROR` | `SimpleRuntimeError` | `ValueError` | `random_data_filler` is told not to skip immutable instances (`skip_immutable=False`) and gets an immutable or locked one. |
 | `OBJECT_RANDOMIZE_RANDOM_DATA_FILLER_EXHAUSTED_ERROR` | `SimpleRuntimeError` | `RuntimeError` | No valid, distinct value was found in `retries` attempts. |
 | `OBJECT_RANDOMIZE_REGISTRY_IS_RANDOMIZE_REGISTRY_BASE_ERROR` | `SimpleRuntimeError` | `TypeError` | `registry` is not a `simplibs-randomize` registry. |
 | `OBJECT_RANDOMIZE_RETRIES_IS_GREATER_THAN_ZERO_ERROR` | `SimpleRuntimeError` | `ValueError` | `retries` is zero or negative. |

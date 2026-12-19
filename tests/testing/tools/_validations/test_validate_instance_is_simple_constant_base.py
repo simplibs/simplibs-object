@@ -31,7 +31,7 @@ def test_validate_instance_is_simple_constant_base_contract(subtests: Any, width
             "Random data fill operations require a Simple framework instance.",
         ),
         context=(
-            f"Received object: {candidate!r}",
+            f"Received object: {candidate!r}.",
             f"Received type: '{type(candidate).__name__}'",
         ),
         how_to_fix=(

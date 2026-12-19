@@ -1,5 +1,5 @@
 # Inners
-from .SimpleObjectProtocol import SimpleObjectProtocol
+from .SimpleObjectProtocol import SimpleObjectProtocol, SimpleObjectMembersProtocol
 from .SimpleClassLike import SimpleClassLike
 from .SimpleClassType import SimpleClassType
 

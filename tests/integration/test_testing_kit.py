@@ -56,10 +56,8 @@ def test_a_class_with_a_rule_passes_the_kit(subtests) -> None:
     assert_simple_object(subtests, counted, test_value_change=9)
 
 
-def test_a_composite_whose_reactivity_is_broken_is_reported(recorder, area_class, monkeypatch) -> None:
-    monkeypatch.setattr(type(area_class()), "_recalculate_self", lambda self: None)
-
-    assert_simple_object(recorder, area_class, test_reactivity_up=InnerValue("width", 10))
+def test_a_composite_whose_reactivity_is_broken_is_reported(recorder, deaf_area_class) -> None:
+    assert_simple_object(recorder, deaf_area_class, test_reactivity_up=InnerValue("height", 10))
 
     assert any("composite_changed" in name for name in recorder.failed)
 

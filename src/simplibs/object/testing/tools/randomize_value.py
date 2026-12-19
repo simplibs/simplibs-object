@@ -41,7 +41,8 @@ def randomize_value(
 
     Raises:
         SimpleRuntimeError: If parameter validation fails or retry attempts are exhausted.
-        RandomizeError: If the target value type hint is unregistered and ``skip_unregistered`` is ``False``.
+        RandomizeError: If the type hint has no randomizer and ``skip_unregistered`` is ``False``, or if
+            the randomizer itself fails.
     """
 
     # ------------------------------------------------------------
@@ -62,7 +63,7 @@ def randomize_value(
     # ------------------------------------------------------------
     # 2. Randomizer Lookup Resolution
     # ------------------------------------------------------------
-    value_randomizer = registry.randomize if registry else randomize
+    value_randomizer = registry.randomize if registry is not None else randomize
 
     # ------------------------------------------------------------
     # 3. Random Generation & Assignment Loop
@@ -74,8 +75,9 @@ def randomize_value(
         try:
             value_type = instance.meta.value_type
             new_value = value_randomizer(value_type)
-        except RandomizeError:
-            if skip_unregistered:
+        except RandomizeError as error:
+            # Only a missing randomizer is skipped; a failing one is a bug worth seeing
+            if skip_unregistered and error.error_name == "RANDOMIZE_RESOLVE_NOT_FOUND_ERROR":
                 return instance
             raise
 

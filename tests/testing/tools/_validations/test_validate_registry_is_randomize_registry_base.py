@@ -32,7 +32,7 @@ def test_validate_registry_is_randomize_registry_base_contract(subtests: Any, ca
             "Custom randomizer lookup requires a compatible RegistryBase container.",
         ),
         context=(
-            f"Received registry argument: {candidate!r}",
+            f"Received registry argument: {candidate!r}.",
             f"Received type: '{type(candidate).__name__}'",
         ),
         how_to_fix=(

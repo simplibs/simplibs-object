@@ -42,6 +42,10 @@ area.value = 30
 (area.width, area.height)     # -> (10, 3)
 ```
 
+> `Area` is used through this document because its numbers are easy to follow. Its `_decompose` is **not exact**
+> (`value // 3` drops a remainder), which is allowed and explained in
+> [A note on rounding](#a-note-on-rounding).
+
 The creators (`create_simple_object`, `create_object_class`) write this class for you from a few
 arguments; see [`README_OBJECT_AUTOMATE_CREATORS`](README_OBJECT_AUTOMATE_CREATORS.md).
 
@@ -68,8 +72,48 @@ sooner or later.
 
 An instance is a tree. Assigning to an inner (`area.width = 5`) recalculates every composite above it.
 Assigning to the composite (`area.value = 30`) calls `_decompose` and writes the parts into the inners.
-Without `_decompose` a composite cannot be assigned a value, and says so (`is_decomposeable` is
-`False`). In both directions the value is checked first, so a failed write changes nothing.
+Without `_decompose` a composite cannot be assigned a value, and says so (`is_decomposable` is
+`False`).
+
+**A write is one step.** Whichever way it goes, the library first plans the new value of every node it
+touches, checks the **whole result** (the types, the rules of all the composites involved, and the locks)
+and only then stores it. A write that fails anywhere changes nothing and reports nothing. Writing the value a node already holds is not a
+write at all: nothing changes and the inners keep the split they have.
+
+**The hook** `simplibs.constant.settings.on_value_change` is called once for **each node whose value
+changed**, the deepest first, with the declared class of the node and the value that was stored:
+
+```python
+area.width = 5     # the hook gets: (Width, 5, "set"), then (Area, 15, "set")
+```
+
+## A note on rounding
+
+A composite **never keeps a value that its inners do not give**. When a value cannot be split exactly
+(`_decompose` rounds), the composite holds the value that `_logic` calculates from the parts it was split into:
+
+```python
+area.value = 31
+(area.value, area.width, area.height)   # -> (30, 10, 3): 31 // 3 is 10, and 10 * 3 is 30
+```
+
+The value that was asked for is checked as an input (its type and the rule `_validate`) and then replaced by the
+calculated one, so **after `x.value = v` the value is not always `v`**. No error is raised, because the split
+is the author's decision; a `_decompose` that is exact for every value that its inners accept (hours and
+minutes, an RGB colour and its hex code) never shows this. A test that wants to be sure uses
+`assert_reactivity_downward`, which reports a value that does not come back.
+
+## A note on the contract
+
+The library checks **values**; the **functions** `_logic` and `_decompose` are taken as a contract. They run
+on the defaults when the class is written, but nothing can prove that they work for every other value, so they
+have to work for **every value that the inners accept**: the rules of the inners are the place to say so
+(`value > 0` for a divisor). A function that raises on a value raises when it is written, before anything is
+stored, and the exception goes through. The rule `_validate` of a composite is applied to the calculated value
+only when the class **declares** one; a class without a rule pays for the check of the type only.
+
+How the write works inside (planning, checking, storing) is described in
+[`README_CONSTANT_WRITING`](https://github.com/simplibs/simplibs-constant/blob/main/docs/README_CONSTANT_WRITING.md) of `simplibs-constant`.
 
 ## A note on immutability
 
@@ -84,6 +128,8 @@ The error is also an `AttributeError`, so a `try` that caught the bare one keeps
 * [`SimpleObject`](#simpleobject)
 * [`Area()` — creating an instance](#area--creating-an-instance)
 * [The values of an instance](#the-values-of-an-instance)
+* [`set_inners`](#set_inners)
+* [Copying an instance](#copying-an-instance)
 * [`calculate_value`](#calculate_value)
 * [`decompose_value`](#decompose_value)
 * [`meta`](#meta)
@@ -130,7 +176,7 @@ class Plain(SimpleObject):
 
 
 Plain().value                 # -> 5
-Plain.meta.is_decomposeable   # -> False
+Plain.meta.is_decomposable   # -> False
 Plain().value = 7             # -> raises: no `_decompose`, so a value cannot be assigned
 
 class Wrong(SimpleObject):
@@ -206,7 +252,7 @@ An instance of a composite has its own value and, for each inner, two attributes
 
 **Raises:**
 * `SimpleRuntimeError` (`CONSTANT_VALUE_NOT_OF_TYPE_ERROR` and the other cards of the constant layer): a value is of the wrong type or fails `_validate`.
-* `SimpleRuntimeError` (`OBJECT_COMPOSITE_NOT_DECOMPOSEABLE_ERROR`, also a `TypeError`): the value of a composite without `_decompose` is assigned.
+* `SimpleRuntimeError` (`OBJECT_COMPOSITE_NOT_DECOMPOSABLE_ERROR`, also a `TypeError`): the value of a composite without `_decompose` is assigned.
 * `SimpleRuntimeError` (`CONSTANT_VALUE_LOCKED_ERROR`, also an `AttributeError`): the instance is immutable.
 
 **Example usage:**
@@ -216,6 +262,87 @@ area.width_instance.value = 4
 area.value                    # -> 12
 area.value = "x"              # -> raises: the value is not an int
 area.width = 2.5              # -> raises: the inner is not an int
+```
+
+[▲ Back to top](#-table-of-contents)
+
+---
+
+### `set_inners`
+
+Writes several direct inners **at once**. Use it when a rule binds the inners together and they cannot be
+changed one by one: with a rule `start < end`, moving both to a place behind the old `end` fails at the
+first assignment, while `set_inners(start=8, end=9)` sees only the final state.
+
+**Parameters:**
+* `**values`: New values of direct inners, by name. `None` stands for the default of the inner. An inner of an inner composite takes a value that its composite can decompose.
+
+**Returns:**
+* `bool`: whether anything changed. A call with nothing to change (no arguments, or the values the inners already hold) returns `False`.
+
+**Raises:**
+* `SimpleRuntimeError` (`OBJECT_UNKNOWN_INNER_NAME_ERROR`, also a `KeyError`): a name that is not a direct inner (a typo, or an inner of an inner). Nothing has been changed.
+* `SimpleRuntimeError` (the cards of the constant layer): a value is refused, a node is locked, or the rule of a composite rejects the final state. Nothing has been changed.
+
+The method exists on **mutable** instances only; an immutable one has none.
+
+**Example usage:**
+```python
+from simplibs.object import create_simple_object
+
+Low = create_simple_object("Low", default=1)
+High = create_simple_object("High", default=5)
+Span = create_simple_object(
+    "Span",
+    inners=(Low, High),
+    logic=lambda low, high: low * 100 + high,
+    validate=lambda value: value // 100 < value % 100,     # the low end stays below the high end
+)
+
+span = Span()
+span.low = 8                            # -> raises: 8 is not below 5
+span.set_inners(low=8, high=9)          # -> True
+(span.low, span.high, span.value)       # -> (8, 9, 809)
+span.set_inners(low=8)                  # -> False, nothing to change
+span.set_inners(midle=1)                # -> raises: no inner named midle
+```
+
+**Under the hood:**
+```python
+    # 1. Plan the writes; an unchanged inner keeps the split of its own inners
+    pairs = []
+    for name, value in values.items():
+        if name not in inners:
+            raise_unknown_inner_name(self, name, tuple(inners))
+        node = getattr(self, inners[name])
+        if value is None:
+            value = node.meta.default
+        if type(node._value) is type(value) and node._value == value:
+            continue
+        node._plan_down(value, pairs)
+
+    # 2. All or nothing
+    return bool(write_state(pairs))
+```
+
+[▲ Back to top](#-table-of-contents)
+
+---
+
+### Copying an instance
+
+`copy.copy` and `copy.deepcopy` give an independent tree: every inner is a new instance that belongs to
+the copy, and the copy holds the values and the **locks** of the original. A deep copy copies the values
+themselves as well, so a mutable object kept as a value is not shared. Both variants (mutable and
+immutable) and the atom mode can be copied; an instance cannot be pickled (`BASE_INSTANCE_NOT_PICKLABLE_ERROR`).
+
+```python
+import copy
+area = Area()
+clone = copy.deepcopy(area)
+clone.width = 10
+(area.value, clone.value)             # -> (6, 30)
+clone.width_instance.owner is clone   # -> True
 ```
 
 [▲ Back to top](#-table-of-contents)
@@ -234,13 +361,14 @@ Reach for it to test `_logic` or to compute a value you do not need an object fo
 An omitted inner, or one given as `None`, takes its default.
 
 **Returns:**
-* The result of `_logic`.
+* The result of `_logic`, which has passed the rule of the composite (`_validate`), as the value of an instance would.
 
 **Raises:**
 * `SimpleRuntimeError` (`OBJECT_CALCULATE_TOO_MANY_ARGS_ERROR`, also a `ValueError`): more positional arguments than inners.
 * `SimpleRuntimeError` (`OBJECT_CALCULATE_DUPLICATE_ARGUMENT_ERROR`, also a `ValueError`): an inner is given twice, by position and by name.
 * `SimpleRuntimeError` (`OBJECT_CALCULATE_UNKNOWN_PARAMETER_ERROR`, also a `ValueError`): a name that is not an inner.
 * `SimpleRuntimeError` (`CONSTANT_VALUE_NOT_OF_TYPE_ERROR`): a value does not fit its inner.
+* `SimpleRuntimeError` (`CONSTANT_VALIDATE_REJECTED_VALUE_ERROR`): the result does not pass the rule of the composite.
 
 **Example usage:**
 ```python
@@ -261,7 +389,10 @@ Area.calculate_value(depth=1)         # -> raises: no inner named depth
     # 2. Run `_logic` with the checked values
     outcome = cls.meta.logic(**params_dict)
 
-    # 3. The result
+    # 3. The result has to pass the rule, as the value of an instance would
+    cls.validate(outcome)
+
+    # 4. The result
     return outcome
 ```
 
@@ -281,7 +412,7 @@ Splits a value into the values of the inners, the way assigning `value` would. R
 * `tuple`: One item per inner, in the order of `_inners`.
 
 **Raises:**
-* `SimpleRuntimeError` (`OBJECT_COMPOSITE_NOT_DECOMPOSEABLE_ERROR`, also a `TypeError`): the composite has no `_decompose`.
+* `SimpleRuntimeError` (`OBJECT_COMPOSITE_NOT_DECOMPOSABLE_ERROR`, also a `TypeError`): the composite has no `_decompose`.
 * `SimpleRuntimeError` (`CONSTANT_VALUE_NOT_OF_TYPE_ERROR`): the value is invalid.
 * `SimpleRuntimeError` (`OBJECT_DECOMPOSE_RESULT_ERROR`, also a `ValueError`): `_decompose` returns anything but a tuple with one item per inner.
 
@@ -295,8 +426,8 @@ Plain.decompose_value(12)     # -> raises: Plain has no `_decompose`
 **Under the hood:**
 ```python
     # 1. A composite that cannot decompose refuses
-    if not cls.meta.is_decomposeable:
-        raise_class_not_decomposeable(cls.meta)
+    if not cls.meta.is_decomposable:
+        raise_class_not_decomposable(cls.meta)
 
     # 2. The value has to be valid
     cls.validate(value)
@@ -334,7 +465,7 @@ library (and your tests) read instead of looking at the class body again.
 | `inners_params_name` | `tuple[str, ...]` | The names of the inners, in the order of the parameters of `_logic`. |
 | `logic` | callable | The verified `_logic`. |
 | `decompose` | callable | The verified `_decompose`, or `UNSET`. |
-| `is_decomposeable` | `bool` | A value can be assigned to the composite. |
+| `is_decomposable` | `bool` | A value can be assigned to the composite. |
 | `names_unique` | `bool` | All node names in the tree are unique. |
 | `composite_class_mutable`, `composite_class_immutable` | class | The generated bases of the instances. They are made on first use and kept. |
 
@@ -343,7 +474,7 @@ library (and your tests) read instead of looking at the class body again.
 Area.meta.inners_params_name  # -> ('width', 'height')
 Area.meta.default             # -> 6
 Area.meta.value_type          # -> int
-Area.meta.is_decomposeable    # -> True
+Area.meta.is_decomposable    # -> True
 ```
 
 [▲ Back to top](#-table-of-contents)
@@ -357,7 +488,7 @@ Area.meta.is_decomposeable    # -> True
 | `OBJECT_CALCULATE_DUPLICATE_ARGUMENT_ERROR` | `SimpleRuntimeError` | `ValueError` | `calculate_value` gets an inner twice, by position and by name. |
 | `OBJECT_CALCULATE_TOO_MANY_ARGS_ERROR` | `SimpleRuntimeError` | `ValueError` | `calculate_value` gets more positional arguments than the class has inners. |
 | `OBJECT_CALCULATE_UNKNOWN_PARAMETER_ERROR` | `SimpleRuntimeError` | `ValueError` | `calculate_value` gets a keyword that is not the name of an inner. |
-| `OBJECT_COMPOSITE_NOT_DECOMPOSEABLE_ERROR` | `SimpleRuntimeError` | `TypeError` | A value is assigned to a composite without `_decompose`, or `decompose_value` is called on it. |
+| `OBJECT_COMPOSITE_NOT_DECOMPOSABLE_ERROR` | `SimpleRuntimeError` | `TypeError` | A value is assigned to a composite without `_decompose`, or `decompose_value` is called on it. |
 | `OBJECT_DECOMPOSE_ITEM_TYPE_ERROR` | `SimpleDefinitionError` | `TypeError` | When the class is written, an item that `_decompose` returns for the default is not of the type of its inner. |
 | `OBJECT_DECOMPOSE_LENGTH_MISMATCH_ERROR` | `SimpleDefinitionError` | `ValueError` | When the class is written, `_decompose` returns for the default a tuple whose length is not the number of inners. |
 | `OBJECT_DECOMPOSE_RESULT_ERROR` | `SimpleRuntimeError` | `ValueError` | At run time, `_decompose` returns anything but a tuple with one item per inner. |
@@ -372,6 +503,7 @@ Area.meta.is_decomposeable    # -> True
 | `OBJECT_INNERS_NOT_DEFINED_ERROR` | `SimpleDefinitionError` | `AttributeError` | The class does not declare `_inners`. |
 | `OBJECT_INNERS_NOT_TUPLE_ERROR` | `SimpleDefinitionError` | `TypeError` | `_inners` is not a tuple. |
 | `OBJECT_METHOD_NOT_DEFINED_ERROR` | `SimpleDefinitionError` | `AttributeError` | The class does not define `_logic`. |
+| `OBJECT_UNKNOWN_INNER_NAME_ERROR` | `SimpleRuntimeError` | `KeyError` | `set_inners` gets a name that is not a direct inner. |
 
 The errors of the creators are in [`README_OBJECT_AUTOMATE_CREATORS`](README_OBJECT_AUTOMATE_CREATORS.md#errors-of-this-package), those of bulk creation in [`README_OBJECT_BULK`](README_OBJECT_BULK.md#errors-of-this-package), those of the test kit in [`README_OBJECT_TESTING`](testing/README_OBJECT_TESTING.md#errors-of-this-package).
 
